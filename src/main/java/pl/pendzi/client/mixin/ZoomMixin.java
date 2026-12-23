@@ -12,6 +12,6 @@ import pl.pendzi.client.PendziClient;
 public class ZoomMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void pendzi$zoom(Camera camera, float delta, boolean useSetting, CallbackInfoReturnable<Float> cir) {
-        if (useSetting && PendziClient.zoom.isDown()) cir.setReturnValue(cir.getReturnValue() / 4f);
+        if (useSetting && PendziClient.config.zoom && PendziClient.zoom.isDown()) cir.setReturnValue(cir.getReturnValue() / PendziClient.config.zoomPower);
     }
 }
