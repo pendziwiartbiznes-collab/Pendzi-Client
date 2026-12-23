@@ -95,7 +95,7 @@ public class MenuScreen extends Screen {
             g.renderItem(new ItemStack(e.icon()), 20 + shift, y + 3);
             g.drawString(font, e.label(), 42 + shift, y + 7, 0xFFFFFFFF, false);
         }
-        g.drawString(font, "Pendzi Client 2.7", 8, height - 12, 0xFF6B6B75, false);
+        g.drawString(font, "Pendzi Client 2.8", 8, height - 12, 0xFF6B6B75, false);
     }
 
     @Override

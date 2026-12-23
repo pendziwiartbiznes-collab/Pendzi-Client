@@ -80,6 +80,16 @@ public class EditorScreen extends Screen {
         mods.add(new Mod("Zoom (C)", "Widok", Items.SPYGLASS, () -> c.zoom, () -> c.zoom = !c.zoom, null));
         mods.add(new Mod("Fullbright", "Widok", Items.GLOWSTONE, () -> c.fullbright, this::toggleFullbright, null));
         mods.add(new Mod("Bez deszczu", "Widok", Items.WATER_BUCKET, () -> c.noRain, () -> c.noRain = !c.noRain, null));
+        hud("Waypointy", "HUD", Items.LODESTONE, c.waypoints, null);
+        hud("Combo", "PvP", Items.DIAMOND_SWORD, c.combo, null);
+        mods.add(new Mod("Profile", "HUD", Items.BOOKSHELF, () -> true, () -> PendziClient.switchProfile(minecraft, (c.profile + 1) % 3), null));
+        mods.add(new Mod("Freelook", "Widok", Items.ENDER_EYE, () -> c.freelook, () -> c.freelook = !c.freelook, null));
+        mods.add(new Mod("Zmiana czasu", "Widok", Items.SUNFLOWER, () -> c.customTime, () -> c.customTime = !c.customTime, null));
+        mods.add(new Mod("Ukryj ogień", "PvP", Items.BLAZE_POWDER, () -> c.noFire, () -> c.noFire = !c.noFire, null));
+        mods.add(new Mod("Bez trzęsienia", "PvP", Items.SHIELD, () -> c.noHurtCam, () -> c.noHurtCam = !c.noHurtCam, null));
+        mods.add(new Mod("Fioletowy obrys", "Widok", Items.PURPLE_STAINED_GLASS, () -> c.violetOutline, () -> c.violetOutline = !c.violetOutline, null));
+        mods.add(new Mod("Ukryj tablicę", "Widok", Items.PAPER, () -> c.hideScoreboard, () -> c.hideScoreboard = !c.hideScoreboard, null));
+        mods.add(new Mod("Ukryj bossbar", "Widok", Items.DRAGON_HEAD, () -> c.hideBossBar, () -> c.hideBossBar = !c.hideBossBar, null));
         mods.add(new Mod("Nasze menu", "Widok", Items.ITEM_FRAME, () -> c.customMenu, () -> c.customMenu = !c.customMenu, null));
         mods.add(new Mod("Święta", "Widok", Items.SNOWBALL, () -> c.christmas, () -> c.christmas = !c.christmas, null));
         mods.add(new Mod("Auto sprint", "PvP", Items.LEATHER_BOOTS, () -> c.sprint, () -> {
@@ -125,6 +135,16 @@ public class EditorScreen extends Screen {
             Map.entry("Status zbroi", "Wytrzymałość zbroi i przedmiotu w ręce."),
             Map.entry("Logo", "Napis Pendzi Client na ekranie."),
             Map.entry("Nasze menu", "Własny ekran główny i menu pod Esc."),
+            Map.entry("Waypointy", "B zapisuje punkt. Strzałka i odległość na ekranie."),
+            Map.entry("Combo", "Trafienia z rzędu, zeruje się po oberwaniu."),
+            Map.entry("Profile", "Trzy układy HUD. Klawisz O przełącza."),
+            Map.entry("Freelook", "Trzymaj lewy Alt, by się rozejrzeć. Sprawdź regulamin serwera."),
+            Map.entry("Zmiana czasu", "Stała pora dnia tylko u Ciebie."),
+            Map.entry("Ukryj ogień", "Płomienie nie zasłaniają ekranu."),
+            Map.entry("Bez trzęsienia", "Kamera nie trzęsie się po obrażeniach."),
+            Map.entry("Fioletowy obrys", "Fioletowa ramka wskazywanego bloku."),
+            Map.entry("Ukryj tablicę", "Chowa tablicę wyników z boku."),
+            Map.entry("Ukryj bossbar", "Chowa pasek bossa."),
             Map.entry("FPS", "Liczba klatek na sekundę."),
             Map.entry("Ping", "Opóźnienie do serwera w milisekundach."),
             Map.entry("CPS", "Kliknięcia lewym przyciskiem na sekundę."),
@@ -208,6 +228,17 @@ public class EditorScreen extends Screen {
                 list.add(new Setting("Mysz", yes(c.mouseKeys), () -> c.mouseKeys = !c.mouseKeys));
                 list.add(new Setting("Spacja", yes(c.spaceKey), () -> c.spaceKey = !c.spaceKey));
             }
+            case "Waypointy" -> {
+                list.add(new Setting("Ostatni punkt", "usuń", () -> {
+                    if (!c.points.isEmpty()) c.points.removeLast();
+                }));
+                list.add(new Setting("Wszystkie", "usuń", c.points::clear));
+            }
+            case "Profile" -> list.add(new Setting("Profil", "" + (c.profile + 1),
+                    () -> PendziClient.switchProfile(minecraft, (c.profile + 1) % 3)));
+            case "Zmiana czasu" -> list.add(new Setting("Pora",
+                    c.time == 1000 ? "rano" : c.time == 6000 ? "południe" : c.time == 12500 ? "zachód" : "noc",
+                    () -> c.time = c.time == 1000 ? 6000 : c.time == 6000 ? 12500 : c.time == 12500 ? 18000 : 1000));
             case "Zoom (C)" -> list.add(new Setting("Siła", c.zoomPower + "x", () -> c.zoomPower = c.zoomPower >= 8 ? 2 : c.zoomPower + 1));
             case "Fullbright" -> list.add(new Setting("Jasność", "" + c.brightness, () -> c.brightness = c.brightness >= 16 ? 4 : c.brightness + 4));
             case "Bez deszczu" -> list.add(new Setting("Usuń też burzę", yes(c.noThunder), () -> c.noThunder = !c.noThunder));
@@ -228,7 +259,7 @@ public class EditorScreen extends Screen {
     private Config.El element(String modName) {
         String[] names = {"Status zbroi", "FPS", "Ping", "CPS", "Koordynaty", "Totemy", "Jabłka", "Efekty", "Klawisze",
                 "Prędkość", "Zegar", "Śmierć", "Strzały", "Pamięć RAM", "Czas gry", "Kierunek", "Serwer", "Głód",
-                "Zasięg", "Info o itemie", "Logo"};
+                "Zasięg", "Info o itemie", "Logo", "Waypointy", "Combo"};
         for (int i = 0; i < names.length; i++)
             if (names[i].equals(modName)) return Hud.parts().get(i).el();
         return null;

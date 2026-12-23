@@ -26,11 +26,13 @@ public class Hud {
                 new Part("keys", c.keys), new Part("speed", c.speed), new Part("clock", c.clock), new Part("death", c.death),
                 new Part("arrows", c.arrows), new Part("memory", c.memory), new Part("playtime", c.playtime),
                 new Part("compass", c.compass), new Part("server", c.server), new Part("food", c.food),
-                new Part("reach", c.reach), new Part("item", c.item), new Part("logo", c.logo));
+                new Part("reach", c.reach), new Part("item", c.item), new Part("logo", c.logo), new Part("waypoints", c.waypoints), new Part("combo", c.combo));
     }
 
     private static final long START = System.currentTimeMillis();
     private static double lastReach;
+    private static int combo;
+    private static long lastHit;
 
     static void countClicks() {
         Minecraft mc = Minecraft.getInstance();
@@ -39,9 +41,16 @@ public class Hud {
         if (down && !wasDown && mc.screen == null) {
             clicks.add(now);
             if (mc.player != null && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)
+                {
                 lastReach = mc.player.getEyePosition().distanceTo(hit.getLocation());
+                if (hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity) {
+                    combo++;
+                    lastHit = now;
+                }
+            }
         }
         wasDown = down;
+        if (now - lastHit > 3000 || mc.player != null && mc.player.hurtTime > 0) combo = 0;
         while (!clicks.isEmpty() && now - clicks.peek() > 1000) clicks.poll();
     }
 
@@ -59,6 +68,7 @@ public class Hud {
             case "effects" -> effects(g);
             case "keys" -> keys(g);
             case "logo" -> logo(g);
+            case "waypoints" -> waypoints(g);
             default -> text(g, line(p.name()));
         };
         g.pose().popMatrix();
@@ -106,6 +116,7 @@ public class Hud {
             case "reach" -> String.format("Zasięg: %.2f", lastReach);
             case "item" -> "Item: " + (mc.player.getMainHandItem().isEmpty() ? "brak"
                     : mc.player.getMainHandItem().getHoverName().getString() + " x" + mc.player.getMainHandItem().getCount());
+            case "combo" -> "Combo: " + combo;
             default -> "XYZ: " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " "
                     + mc.player.getBlockZ()
                     + (PendziClient.config.showDirection ? " (" + mc.player.getDirection().getName() + ")" : "");
@@ -155,6 +166,27 @@ public class Hud {
         g.blit(RenderPipelines.GUI_TEXTURED, WATERMARK, 0, 0, 0f, 0f, 384, 147, 384, 147);
         g.pose().popMatrix();
         return new int[]{96, 37};
+    }
+
+    private static int[] waypoints(GuiGraphics g) {
+        var mc = Minecraft.getInstance();
+        var lines = new java.util.ArrayList<String>();
+        String world = PendziClient.world(mc);
+        String arrows = "↑↗→↘↓↙←↖";
+        for (var w : PendziClient.config.points) {
+            if (!w.world.equals(world)) continue;
+            double dx = w.x + 0.5 - mc.player.getX(), dz = w.z + 0.5 - mc.player.getZ();
+            double angle = Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYRot();
+            int i = Math.floorMod((int) Math.round(angle / 45), 8);
+            lines.add(arrows.charAt(i) + " " + w.name + "  " + (int) Math.sqrt(dx * dx + dz * dz) + " m");
+        }
+        if (lines.isEmpty() && mc.screen instanceof EditorScreen) lines.add("↑ Waypoint  0 m");
+        int width = 0;
+        for (String s : lines) width = Math.max(width, mc.font.width(s));
+        if (lines.isEmpty()) return new int[]{0, 0};
+        box(g, width, lines.size() * 11 - 2);
+        for (int i = 0; i < lines.size(); i++) g.drawString(mc.font, lines.get(i), 0, i * 11, 0xFFFFFFFF);
+        return new int[]{width, lines.size() * 11 - 2};
     }
 
     private static int[] keys(GuiGraphics g) {

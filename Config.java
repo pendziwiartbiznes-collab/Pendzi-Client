@@ -41,6 +41,18 @@ public class Config {
     public int playerColor = 2, mobColor = 4, thickness = 1;
     public boolean labels = true, seconds = false, mouseKeys = true, spaceKey = true, showDirection = true, deathDistance = true;
     public boolean customMenu = true;
+    public static class Waypoint {
+        public String world, name;
+        public int x, y, z;
+    }
+
+    public El waypoints = new El(5, 130), combo = new El(250, 60);
+    public java.util.List<Waypoint> points = new java.util.ArrayList<>();
+    public java.util.Map<String, float[][]> profiles = new java.util.HashMap<>();
+    public int profile = 0;
+    public int time = 6000;
+    public boolean freelook = true, customTime = false, noFire = false, noHurtCam = false, violetOutline = false,
+            hideScoreboard = false, hideBossBar = false;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;

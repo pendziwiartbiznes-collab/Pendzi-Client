@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import pl.pendzi.client.mixin.OptionAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
@@ -20,7 +21,10 @@ import java.util.EnumSet;
 
 public class PendziClient implements ClientModInitializer {
     public static Config config;
-    public static KeyMapping menu, zoom;
+    public static KeyMapping menu, zoom, waypoint, profile, freelook;
+    public static boolean looking;
+    public static float lookYaw, lookPitch;
+    private static net.minecraft.client.CameraType oldCamera;
     private final EnumSet<EquipmentSlot> warned = EnumSet.noneOf(EquipmentSlot.class);
 
     @Override
@@ -31,6 +35,20 @@ public class PendziClient implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
         zoom = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.zoom",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+
+        waypoint = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.waypoint",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, category));
+        profile = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.profile",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
+        freelook = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.freelook",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
+
+        HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (g, delta) -> {
+            if (!config.hideScoreboard) original.render(g, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, original -> (g, delta) -> {
+            if (!config.hideBossBar) original.render(g, delta);
+        });
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (g, delta) -> {
             if (!config.crosshair) original.render(g, delta);
@@ -49,6 +67,9 @@ public class PendziClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menu.consumeClick()) mc.setScreen(new EditorScreen());
             swapMenus(mc);
+            updateLook(mc);
+            while (waypoint.consumeClick()) addWaypoint(mc);
+            while (profile.consumeClick()) switchProfile(mc, (config.profile + 1) % 3);
             if (mc.player != null) checkArmor(mc);
             if (config.sprint && mc.player != null && mc.screen == null
                     && (!config.sprintForward || mc.options.keyUp.isDown()))
@@ -68,6 +89,66 @@ public class PendziClient implements ClientModInitializer {
         if (!config.customMenu || mc.getOverlay() != null || mc.screen == null || mc.screen == MenuScreen.vanilla) return;
         if (mc.screen.getClass() == TitleScreen.class) mc.setScreen(new MenuScreen(false));
         else if (mc.screen instanceof PauseScreen pause && pause.showsPauseMenu()) mc.setScreen(new MenuScreen(true));
+    }
+
+    static String world(Minecraft mc) {
+        String server = mc.getCurrentServer() == null ? "singleplayer" : mc.getCurrentServer().ip;
+        return server + " " + mc.level.dimension();
+    }
+
+    private void addWaypoint(Minecraft mc) {
+        if (mc.player == null) return;
+        Config.Waypoint w = new Config.Waypoint();
+        w.world = world(mc);
+        w.name = "Punkt " + (config.points.size() + 1);
+        w.x = mc.player.getBlockX();
+        w.y = mc.player.getBlockY();
+        w.z = mc.player.getBlockZ();
+        config.points.add(w);
+        config.save();
+        mc.player.displayClientMessage(Component.literal("Zapisano " + w.name), true);
+    }
+
+    static void switchProfile(Minecraft mc, int next) {
+        var parts = Hud.parts();
+        float[][] now = new float[parts.size()][];
+        for (int i = 0; i < parts.size(); i++) {
+            Config.El e = parts.get(i).el();
+            now[i] = new float[]{e.x, e.y, e.scale, e.on ? 1 : 0};
+        }
+        config.profiles.put("" + config.profile, now);
+        config.profile = next;
+        float[][] saved = config.profiles.get("" + next);
+        if (saved != null)
+            for (int i = 0; i < Math.min(saved.length, parts.size()); i++) {
+                Config.El e = parts.get(i).el();
+                e.x = (int) saved[i][0];
+                e.y = (int) saved[i][1];
+                e.scale = saved[i][2];
+                e.on = saved[i][3] > 0;
+            }
+        config.save();
+        if (mc.player != null) mc.player.displayClientMessage(Component.literal("Profil " + (next + 1)), true);
+    }
+
+    private void updateLook(Minecraft mc) {
+        boolean want = config.freelook && mc.player != null && mc.screen == null && freelook.isDown();
+        if (want == looking) return;
+        if (want) {
+            oldCamera = mc.options.getCameraType();
+            lookYaw = mc.player.getYRot();
+            lookPitch = mc.player.getXRot();
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        } else mc.options.setCameraType(oldCamera);
+        looking = want;
+    }
+
+    /** Podczas freelooka mysz obraca tylko kamerę. */
+    public static boolean turnCamera(Object entity, double yaw, double pitch) {
+        if (!looking || entity != Minecraft.getInstance().player) return false;
+        lookYaw += (float) yaw * 0.15f;
+        lookPitch = Math.clamp(lookPitch + (float) pitch * 0.15f, -90f, 90f);
+        return true;
     }
 
     private boolean wasDead;
