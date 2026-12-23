@@ -35,6 +35,8 @@ public class Config {
     public El logo = new El(250, 5);
     public boolean snap = true;
     public java.util.List<String> favorites = new java.util.ArrayList<>();
+    public int grad1 = 0, grad2 = 1, columns = 4;
+    public boolean animations = true;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
