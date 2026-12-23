@@ -1,0 +1,71 @@
+package pl.pendzi.client;
+
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class Config {
+    public static class El {
+        public boolean on = true;
+        public int x, y;
+        public float scale = 1f;
+        public int color = -1;
+        public boolean bg = true;
+        El() {}
+        El(int x, int y) { this.x = x; this.y = y; }
+    }
+
+    public El armor = new El(5, 80), fps = new El(5, 5), ping = new El(5, 19), cps = new El(5, 33),
+            xyz = new El(5, 47), totems = new El(5, 170), gapples = new El(5, 190);
+    public El effects = new El(5, 215);
+    public El keys = new El(200, 5), speed = new El(5, 230), clock = new El(100, 5), death = new El(100, 25);
+    public El arrows = off(5, 250), memory = off(100, 45), playtime = off(100, 65), compass = off(200, 90),
+            server = off(100, 85), food = off(200, 110), reach = off(200, 130), item = off(200, 150);
+    public boolean sneak = false, noRain = false, zoom = true;
+
+    private static El off(int x, int y) {
+        El e = new El(x, y);
+        e.on = false;
+        return e;
+    }
+
+    public int zoomPower = 4, brightness = 16, alarmAt = 10, snow = 70;
+    public float alarmPitch = 0.6f;
+    public El logo = new El(250, 5);
+    public boolean snap = true;
+    public java.util.List<String> favorites = new java.util.ArrayList<>();
+    public int grad1 = 0, grad2 = 1, columns = 4;
+    public boolean animations = true;
+    public boolean targetPlayer = true, targetMob = false, outline = true, centerDot = false;
+    public int playerColor = 2, mobColor = 4, thickness = 1;
+    public boolean labels = true, seconds = false, mouseKeys = true, spaceKey = true, showDirection = true, deathDistance = true;
+    public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
+    public String paint = "0".repeat(225);
+    public boolean sprint = false;
+    public int accent = 0, deathX, deathY, deathZ;
+    public boolean died = false;
+    public boolean fullbright = false, crosshair = false, christmas = true;
+    public int crossStyle = 0, crossColor = 0, crossSize = 5, crossGap = 2;
+    public double oldGamma = 0.5;
+    public boolean percent = false, vertical = true, background = true, colors = true, warning = true;
+
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("pendzi-client.json");
+
+    static Config load() {
+        try {
+            Config c = new GsonBuilder().create().fromJson(Files.readString(FILE), Config.class);
+            return c != null ? c : new Config();
+        } catch (Exception e) {
+            return new Config();
+        }
+    }
+
+    void save() {
+        try {
+            Files.writeString(FILE, new GsonBuilder().setPrettyPrinting().create().toJson(this));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}

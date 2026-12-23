@@ -1,0 +1,231 @@
+package pl.pendzi.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.lwjgl.glfw.GLFW;
+import java.util.ArrayDeque;
+import java.util.List;
+
+public class Hud {
+    public record Part(String name, Config.El el) {}
+    private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
+    private static final ArrayDeque<Long> clicks = new ArrayDeque<>();
+    private static boolean wasDown;
+
+    public static List<Part> parts() {
+        Config c = PendziClient.config;
+        return List.of(new Part("armor", c.armor), new Part("fps", c.fps), new Part("ping", c.ping),
+                new Part("cps", c.cps), new Part("xyz", c.xyz), new Part("totems", c.totems), new Part("gapples", c.gapples), new Part("effects", c.effects),
+                new Part("keys", c.keys), new Part("speed", c.speed), new Part("clock", c.clock), new Part("death", c.death),
+                new Part("arrows", c.arrows), new Part("memory", c.memory), new Part("playtime", c.playtime),
+                new Part("compass", c.compass), new Part("server", c.server), new Part("food", c.food),
+                new Part("reach", c.reach), new Part("item", c.item), new Part("logo", c.logo));
+    }
+
+    private static final long START = System.currentTimeMillis();
+    private static double lastReach;
+
+    static void countClicks() {
+        Minecraft mc = Minecraft.getInstance();
+        boolean down = GLFW.glfwGetMouseButton(mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        long now = System.currentTimeMillis();
+        if (down && !wasDown && mc.screen == null) {
+            clicks.add(now);
+            if (mc.player != null && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)
+                lastReach = mc.player.getEyePosition().distanceTo(hit.getLocation());
+        }
+        wasDown = down;
+        while (!clicks.isEmpty() && now - clicks.peek() > 1000) clicks.poll();
+    }
+
+    /** Rysuje element i zwraca {szerokość, wysokość} przed skalowaniem. */
+    public static int[] draw(GuiGraphics g, Part p) {
+        current = p.el();
+        g.pose().pushMatrix();
+        g.pose().translate(p.el().x, p.el().y);
+        g.pose().scale(p.el().scale, p.el().scale);
+        int[] size = switch (p.name()) {
+            case "armor" -> armor(g);
+            case "totems" -> count(g, Items.TOTEM_OF_UNDYING);
+            case "gapples" -> count(g, Items.GOLDEN_APPLE);
+            case "arrows" -> count(g, Items.ARROW);
+            case "effects" -> effects(g);
+            case "keys" -> keys(g);
+            case "logo" -> logo(g);
+            default -> text(g, line(p.name()));
+        };
+        g.pose().popMatrix();
+        return size;
+    }
+
+    private static String line(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        return switch (name) {
+            case "fps" -> "FPS: " + mc.getFps();
+            case "cps" -> "CPS: " + clicks.size();
+            case "ping" -> {
+                var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+                yield "Ping: " + (info == null ? 0 : info.getLatency()) + " ms";
+            }
+            case "speed" -> {
+                double dx = mc.player.getX() - mc.player.xo, dz = mc.player.getZ() - mc.player.zo;
+                yield String.format("Speed: %.1f b/s", Math.sqrt(dx * dx + dz * dz) * 20);
+            }
+            case "clock" -> "Godzina: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern(PendziClient.config.seconds ? "HH:mm:ss" : "HH:mm"));
+            case "death" -> {
+                Config c = PendziClient.config;
+                if (!c.died) yield "Zgon: brak";
+                double dx = mc.player.getX() - c.deathX, dz = mc.player.getZ() - c.deathZ;
+                yield "Zgon: " + c.deathX + " " + c.deathY + " " + c.deathZ
+                        + (c.deathDistance ? " (" + (int) Math.sqrt(dx * dx + dz * dz) + " m)" : "");
+            }
+            case "memory" -> {
+                Runtime r = Runtime.getRuntime();
+                yield "RAM: " + (r.totalMemory() - r.freeMemory()) / 1048576 + " / " + r.maxMemory() / 1048576 + " MB";
+            }
+            case "playtime" -> {
+                long s = (System.currentTimeMillis() - START) / 1000;
+                yield String.format("Czas gry: %d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
+            }
+            case "compass" -> "Kierunek: " + switch (mc.player.getDirection()) {
+                case NORTH -> "północ";
+                case SOUTH -> "południe";
+                case EAST -> "wschód";
+                default -> "zachód";
+            };
+            case "server" -> "Serwer: " + (mc.getCurrentServer() == null ? "singleplayer" : mc.getCurrentServer().ip);
+            case "food" -> String.format("Głód: %d (+%.1f)", mc.player.getFoodData().getFoodLevel(),
+                    mc.player.getFoodData().getSaturationLevel());
+            case "reach" -> String.format("Zasięg: %.2f", lastReach);
+            case "item" -> "Item: " + (mc.player.getMainHandItem().isEmpty() ? "brak"
+                    : mc.player.getMainHandItem().getHoverName().getString() + " x" + mc.player.getMainHandItem().getCount());
+            default -> "XYZ: " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " "
+                    + mc.player.getBlockZ()
+                    + (PendziClient.config.showDirection ? " (" + mc.player.getDirection().getName() + ")" : "");
+        };
+    }
+
+    private static Config.El current;
+
+    private static int accent() {
+        return 0xFF8B5CF6;
+    }
+
+    private static void box(GuiGraphics g, int w, int h) {
+        if (!PendziClient.config.background || current != null && !current.bg) return;
+        g.fill(-4, -3, w + 4, h + 3, 0xA0101218);
+        g.fill(-3, -4, w + 3, -3, 0xA0101218);
+        g.fill(-3, h + 3, w + 3, h + 4, 0xA0101218);
+        g.fill(-4, -3, -2, h + 3, accent());
+    }
+
+    private static int[] text(GuiGraphics g, String s) {
+        var font = Minecraft.getInstance().font;
+        int w = font.width(s);
+        if (!PendziClient.config.labels && s.contains(": ")) {
+            s = s.substring(s.indexOf(": ") + 2);
+            w = font.width(s);
+        }
+        box(g, w, 9);
+        int split = s.indexOf(": ") + 1;
+        String label = s.substring(0, split);
+        g.drawString(font, label, 0, 0, accent());
+        g.drawString(font, s.substring(split), font.width(label), 0, 0xFFFFFFFF);
+        return new int[]{w, 9};
+    }
+
+    private static void key(GuiGraphics g, String label, int x, int y, int w, boolean down) {
+        var font = Minecraft.getInstance().font;
+        g.fill(x, y, x + w, y + 18, down ? accent() : 0xA0101218);
+        g.drawString(font, label, x + (w - font.width(label)) / 2, y + 5, down ? 0xFF101218 : 0xFFFFFFFF, false);
+    }
+
+    private static final Identifier WATERMARK = Identifier.fromNamespaceAndPath("pendzi", "textures/watermark.png");
+
+    private static int[] logo(GuiGraphics g) {
+        g.pose().pushMatrix();
+        g.pose().scale(0.25f, 0.25f);
+        g.blit(RenderPipelines.GUI_TEXTURED, WATERMARK, 0, 0, 0f, 0f, 384, 147, 384, 147);
+        g.pose().popMatrix();
+        return new int[]{96, 37};
+    }
+
+    private static int[] keys(GuiGraphics g) {
+        var o = Minecraft.getInstance().options;
+        key(g, "W", 20, 0, 18, o.keyUp.isDown());
+        key(g, "A", 0, 20, 18, o.keyLeft.isDown());
+        key(g, "S", 20, 20, 18, o.keyDown.isDown());
+        key(g, "D", 40, 20, 18, o.keyRight.isDown());
+        Config c = PendziClient.config;
+        int y = 40;
+        if (c.mouseKeys) {
+            key(g, "LPM", 0, y, 28, o.keyAttack.isDown());
+            key(g, "PPM", 30, y, 28, o.keyUse.isDown());
+            y += 20;
+        }
+        if (c.spaceKey) {
+            key(g, "SPACJA", 0, y, 58, o.keyJump.isDown());
+            y += 20;
+        }
+        return new int[]{58, y - 2};
+    }
+
+    private static int[] count(GuiGraphics g, Item item) {
+        var inv = Minecraft.getInstance().player.getInventory();
+        int n = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++)
+            if (inv.getItem(i).is(item)) n += inv.getItem(i).getCount();
+        box(g, 36, 16);
+        g.renderItem(new ItemStack(item), 0, 0);
+        g.drawString(Minecraft.getInstance().font, "x" + n, 19, 4, 0xFFFFFFFF);
+        return new int[]{36, 16};
+    }
+
+    private static int[] effects(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        var lines = new java.util.ArrayList<String>();
+        for (var e : mc.player.getActiveEffects()) {
+            int s = e.getDuration() / 20;
+            String time = e.isInfiniteDuration() ? "**:**" : String.format("%d:%02d", s / 60, s % 60);
+            lines.add(e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1) + "  " + time);
+        }
+        if (lines.isEmpty() && mc.screen instanceof EditorScreen) lines.add("Efekty  0:00");
+        int w = 0, y = 0;
+        for (String s : lines) w = Math.max(w, mc.font.width(s));
+        if (!lines.isEmpty()) box(g, w, lines.size() * 11 - 2);
+        for (String s : lines) {
+            g.drawString(mc.font, s, 0, y, 0xFFFFFFFF);
+            y += 11;
+        }
+        return new int[]{w, Math.max(0, y - 2)};
+    }
+
+    private static int[] armor(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        Config c = PendziClient.config;
+        int w = c.vertical ? 66 : 250, h = c.vertical ? 88 : 16;
+        box(g, w, h);
+        int i = 0;
+        for (EquipmentSlot slot : SLOTS) {
+            ItemStack stack = mc.player.getItemBySlot(slot);
+            int x = c.vertical ? 0 : i * 50, y = c.vertical ? i * 18 : 0;
+            i++;
+            if (stack.isEmpty() || !stack.isDamageableItem()) continue;
+            int max = stack.getMaxDamage(), left = max - stack.getDamageValue();
+            float part = (float) left / max;
+            int color = !c.colors ? 0xFFFFFFFF : part > 0.5f ? 0xFF7CFC6A : part > 0.2f ? 0xFFFFE14D : 0xFFFF4D4D;
+            g.renderItem(stack, x, y);
+            g.fill(x + 19, y + 13, x + 45, y + 15, 0xFF3A3D45);
+            g.fill(x + 19, y + 13, x + 19 + Math.round(26 * part), y + 15, color);
+            g.drawString(mc.font, c.percent ? Math.round(part * 100) + "%" : String.valueOf(left), x + 19, y + 3, color);
+        }
+        return new int[]{w, h};
+    }
+}
