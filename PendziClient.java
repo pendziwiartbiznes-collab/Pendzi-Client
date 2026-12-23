@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import pl.pendzi.client.mixin.OptionAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -46,6 +48,7 @@ public class PendziClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menu.consumeClick()) mc.setScreen(new EditorScreen());
+            swapMenus(mc);
             if (mc.player != null) checkArmor(mc);
             if (config.sprint && mc.player != null && mc.screen == null
                     && (!config.sprintForward || mc.options.keyUp.isDown()))
@@ -59,6 +62,12 @@ public class PendziClient implements ClientModInitializer {
             }
             if (config.fullbright) setGamma(mc, config.brightness);
         });
+    }
+
+    private void swapMenus(Minecraft mc) {
+        if (!config.customMenu || mc.getOverlay() != null || mc.screen == null || mc.screen == MenuScreen.vanilla) return;
+        if (mc.screen.getClass() == TitleScreen.class) mc.setScreen(new MenuScreen(false));
+        else if (mc.screen instanceof PauseScreen pause && pause.showsPauseMenu()) mc.setScreen(new MenuScreen(true));
     }
 
     private boolean wasDead;

@@ -43,7 +43,7 @@ public class EditorScreen extends Screen {
     private int cols() { return Math.clamp(PendziClient.config.columns, 3, 5); }
     private int cardW() { return (w() - 16 - (cols() - 1) * 3) / cols(); }
     private int cardX(int i) { return left() + 8 + (i % cols()) * (cardW() + 3); }
-    private int cardY(int i) { return top() + 58 + (i / cols()) * 49 - Math.round(scrollShown); }
+    private int cardY(int i) { return top() + 58 + (i / cols()) * 67 - Math.round(scrollShown); }
     private int settingX(int i, int n) { return left() + 12 + (n > 6 && !painting() ? (i % 2) * (colW() + 4) : 0); }
     private int settingY(int i, int n) { return top() + 90 + (n > 6 && !painting() ? i / 2 : i) * 20; }
 
@@ -80,6 +80,7 @@ public class EditorScreen extends Screen {
         mods.add(new Mod("Zoom (C)", "Widok", Items.SPYGLASS, () -> c.zoom, () -> c.zoom = !c.zoom, null));
         mods.add(new Mod("Fullbright", "Widok", Items.GLOWSTONE, () -> c.fullbright, this::toggleFullbright, null));
         mods.add(new Mod("Bez deszczu", "Widok", Items.WATER_BUCKET, () -> c.noRain, () -> c.noRain = !c.noRain, null));
+        mods.add(new Mod("Nasze menu", "Widok", Items.ITEM_FRAME, () -> c.customMenu, () -> c.customMenu = !c.customMenu, null));
         mods.add(new Mod("Święta", "Widok", Items.SNOWBALL, () -> c.christmas, () -> c.christmas = !c.christmas, null));
         mods.add(new Mod("Auto sprint", "PvP", Items.LEATHER_BOOTS, () -> c.sprint, () -> {
             c.sprint = !c.sprint;
@@ -123,6 +124,7 @@ public class EditorScreen extends Screen {
     private static final Map<String, String> DESC = Map.ofEntries(
             Map.entry("Status zbroi", "Wytrzymałość zbroi i przedmiotu w ręce."),
             Map.entry("Logo", "Napis Pendzi Client na ekranie."),
+            Map.entry("Nasze menu", "Własny ekran główny i menu pod Esc."),
             Map.entry("FPS", "Liczba klatek na sekundę."),
             Map.entry("Ping", "Opóźnienie do serwera w milisekundach."),
             Map.entry("CPS", "Kliknięcia lewym przyciskiem na sekundę."),
@@ -341,18 +343,18 @@ public class EditorScreen extends Screen {
             Mod m = list.get(i);
             int cx = cardX(i), cy = cardY(i), cw = cardW();
             boolean on = m.on().getAsBoolean();
-            boolean over = in(mouseX, mouseY, cx, cy, cw, 46) && mouseY >= y + 56 && mouseY < y + h() - 6;
+            boolean over = in(mouseX, mouseY, cx, cy, cw, 64) && mouseY >= y + 56 && mouseY < y + h() - 6;
             float hover = animate("h" + m.name(), over), power = animate("o" + m.name(), on);
-            cy -= Math.round(hover * 2);
-            box(g, cx, cy, cw, 46, mix(CARD, HOVER, hover));
-            g.fill(cx + 1, cy + 44, cx + 1 + Math.round((cw - 2) * power), cy + 46, ON);
-            g.renderItem(new ItemStack(m.icon()), cx + 6, cy + 6);
-            String name = (c.favorites.contains(m.name()) ? "★ " : "") + m.name();
-            g.drawString(font, font.plainSubstrByWidth(name, cw - 28), cx + 26, cy + 10, on ? WHITE : GREY, false);
-            g.drawString(font, on ? "Włączone" : "Wyłączone", cx + 7, cy + 31, mix(GREY, WHITE, power), false);
-            int sx = cx + cw - 29;
-            box(g, sx, cy + 28, 23, 13, mix(0xFF3A3A42, ON, power));
-            box(g, sx + 2 + Math.round(power * 10), cy + 30, 9, 9, WHITE);
+            box(g, cx, cy, cw, 64, mix(0xFF25252B, ON, hover));
+            box(g, cx + 1, cy + 1, cw - 2, 62, mix(CARD, HOVER, hover * 0.5f));
+            box(g, cx + cw / 2 - 12, cy + 5, 24, 22, mix(0xFF1F1F25, 0xFF2D2147, power));
+            g.renderItem(new ItemStack(m.icon()), cx + cw / 2 - 8, cy + 8 - Math.round(hover * 2));
+            if (c.favorites.contains(m.name())) g.drawString(font, "★", cx + 5, cy + 5, ON, false);
+            String name = font.plainSubstrByWidth(m.name(), cw - 6);
+            g.drawString(font, name, cx + (cw - font.width(name)) / 2, cy + 32, on ? WHITE : GREY, false);
+            box(g, cx + 4, cy + 46, cw - 8, 14, mix(BUTTON, ON, power));
+            String state = on ? "Włączony" : "Wyłączony";
+            g.drawString(font, state, cx + (cw - font.width(state)) / 2, cy + 49, mix(GREY, WHITE, power), false);
         }
         g.disableScissor();
     }
@@ -437,10 +439,10 @@ public class EditorScreen extends Screen {
         for (int i = 0; i < list.size(); i++) {
             Mod m = list.get(i);
             int cx = cardX(i), cy = cardY(i), cw = cardW();
-            if (!in(mx, my, cx, cy, cw, 46)) continue;
+            if (!in(mx, my, cx, cy, cw, 64)) continue;
             if (event.button() == 1) {
                 if (!c().favorites.remove(m.name())) c().favorites.add(m.name());
-            } else if (in(mx, my, cx + cw - 33, cy + 24, 31, 20)) m.toggle().run();
+            } else if (in(mx, my, cx + 4, cy + 46, cw - 8, 14)) m.toggle().run();
             else open = m.name();
             return true;
         }
@@ -474,7 +476,7 @@ public class EditorScreen extends Screen {
             Config.El e = at(mx, my);
             if (e != null) e.scale = Math.clamp(e.scale + (float) sy * 0.1f, 0.5f, 2.5f);
         } else {
-            int max = Math.max(0, (visible().size() + cols() - 1) / cols() * 49 - (h() - 64));
+            int max = Math.max(0, (visible().size() + cols() - 1) / cols() * 67 - (h() - 64));
             scroll = Math.clamp(scroll - (int) (sy * 25), 0, max);
         }
         return true;
