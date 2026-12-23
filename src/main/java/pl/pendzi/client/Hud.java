@@ -78,12 +78,13 @@ public class Hud {
                 double dx = mc.player.getX() - mc.player.xo, dz = mc.player.getZ() - mc.player.zo;
                 yield String.format("Speed: %.1f b/s", Math.sqrt(dx * dx + dz * dz) * 20);
             }
-            case "clock" -> "Godzina: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            case "clock" -> "Godzina: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern(PendziClient.config.seconds ? "HH:mm:ss" : "HH:mm"));
             case "death" -> {
                 Config c = PendziClient.config;
                 if (!c.died) yield "Zgon: brak";
                 double dx = mc.player.getX() - c.deathX, dz = mc.player.getZ() - c.deathZ;
-                yield "Zgon: " + c.deathX + " " + c.deathY + " " + c.deathZ + " (" + (int) Math.sqrt(dx * dx + dz * dz) + " m)";
+                yield "Zgon: " + c.deathX + " " + c.deathY + " " + c.deathZ
+                        + (c.deathDistance ? " (" + (int) Math.sqrt(dx * dx + dz * dz) + " m)" : "");
             }
             case "memory" -> {
                 Runtime r = Runtime.getRuntime();
@@ -106,21 +107,15 @@ public class Hud {
             case "item" -> "Item: " + (mc.player.getMainHandItem().isEmpty() ? "brak"
                     : mc.player.getMainHandItem().getHoverName().getString() + " x" + mc.player.getMainHandItem().getCount());
             default -> "XYZ: " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " "
-                    + mc.player.getBlockZ() + " (" + mc.player.getDirection().getName() + ")";
+                    + mc.player.getBlockZ()
+                    + (PendziClient.config.showDirection ? " (" + mc.player.getDirection().getName() + ")" : "");
         };
     }
-
-    public static final String[] ACCENT_NAMES = {"niebieski", "zielony", "czerwony", "różowy", "złoty", "tęcza"};
-    private static final int[] ACCENTS = {0xFF4C9AFF, 0xFF4ADE80, 0xFFFF5C5C, 0xFFFF6FC0, 0xFFFFC533};
 
     private static Config.El current;
 
     private static int accent() {
-        int i = current != null && current.color >= 0 ? current.color : PendziClient.config.accent;
-        int n = Math.floorMod(i, ACCENT_NAMES.length);
-        if (n == ACCENTS.length)
-            return 0xFF000000 | java.awt.Color.HSBtoRGB(System.currentTimeMillis() % 4000 / 4000f, 0.6f, 1f);
-        return ACCENTS[n];
+        return 0xFF8B5CF6;
     }
 
     private static void box(GuiGraphics g, int w, int h) {
@@ -134,8 +129,12 @@ public class Hud {
     private static int[] text(GuiGraphics g, String s) {
         var font = Minecraft.getInstance().font;
         int w = font.width(s);
+        if (!PendziClient.config.labels && s.contains(": ")) {
+            s = s.substring(s.indexOf(": ") + 2);
+            w = font.width(s);
+        }
         box(g, w, 9);
-        int split = s.indexOf(':') + 1;
+        int split = s.indexOf(": ") + 1;
         String label = s.substring(0, split);
         g.drawString(font, label, 0, 0, accent());
         g.drawString(font, s.substring(split), font.width(label), 0, 0xFFFFFFFF);
@@ -164,10 +163,18 @@ public class Hud {
         key(g, "A", 0, 20, 18, o.keyLeft.isDown());
         key(g, "S", 20, 20, 18, o.keyDown.isDown());
         key(g, "D", 40, 20, 18, o.keyRight.isDown());
-        key(g, "LPM", 0, 40, 28, o.keyAttack.isDown());
-        key(g, "PPM", 30, 40, 28, o.keyUse.isDown());
-        key(g, "SPACJA", 0, 60, 58, o.keyJump.isDown());
-        return new int[]{58, 78};
+        Config c = PendziClient.config;
+        int y = 40;
+        if (c.mouseKeys) {
+            key(g, "LPM", 0, y, 28, o.keyAttack.isDown());
+            key(g, "PPM", 30, y, 28, o.keyUse.isDown());
+            y += 20;
+        }
+        if (c.spaceKey) {
+            key(g, "SPACJA", 0, y, 58, o.keyJump.isDown());
+            y += 20;
+        }
+        return new int[]{58, y - 2};
     }
 
     private static int[] count(GuiGraphics g, Item item) {

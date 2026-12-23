@@ -22,8 +22,8 @@ public class EditorScreen extends Screen {
 
     private static final Identifier LOGO = Identifier.fromNamespaceAndPath("pendzi", "textures/logo.png");
     private static final String[] TABS = {"Wszystko", "HUD", "PvP", "Widok"};
-    private static final int BG = 0xF5180F22, CARD = 0xFF241832, BUTTON = 0xFF35254B,
-            ON = 0xFFB650CF, WHITE = 0xFFFFFFFF, GREY = 0xFFA596B5;
+    private static final int BG = 0xFA08080A, CARD = 0xFF131316, BUTTON = 0xFF1C1C21, HOVER = 0xFF27272E,
+            ON = 0xFF8B5CF6, WHITE = 0xFFFFFFFF, GREY = 0xFF85858F;
 
     private final Map<String, int[]> sizes = new HashMap<>();
     private final List<Mod> mods = new ArrayList<>();
@@ -44,8 +44,8 @@ public class EditorScreen extends Screen {
     private int cardW() { return (w() - 16 - (cols() - 1) * 3) / cols(); }
     private int cardX(int i) { return left() + 8 + (i % cols()) * (cardW() + 3); }
     private int cardY(int i) { return top() + 58 + (i / cols()) * 49 - Math.round(scrollShown); }
-    private int settingX(int i, int n) { return left() + 12 + (n > 6 ? (i % 2) * (colW() + 4) : 0); }
-    private int settingY(int i, int n) { return top() + 90 + (n > 6 ? i / 2 : i) * 20; }
+    private int settingX(int i, int n) { return left() + 12 + (n > 6 && !painting() ? (i % 2) * (colW() + 4) : 0); }
+    private int settingY(int i, int n) { return top() + 90 + (n > 6 && !painting() ? i / 2 : i) * 20; }
 
     private void hud(String name, String category, Item icon, Config.El e, String settings) {
         mods.add(new Mod(name, category, icon, () -> e.on, () -> e.on = !e.on, name));
@@ -157,12 +157,9 @@ public class EditorScreen extends Screen {
         Config c = PendziClient.config;
         List<Setting> list = new ArrayList<>();
         if ("global".equals(open)) {
-            list.add(new Setting("Gradient od", GRAD_NAMES[c.grad1 % 8], () -> c.grad1 = (c.grad1 + 1) % 8));
-            list.add(new Setting("Gradient do", GRAD_NAMES[c.grad2 % 8], () -> c.grad2 = (c.grad2 + 1) % 8));
             list.add(new Setting("Kafelki w rzędzie", "" + cols(), () -> c.columns = cols() >= 5 ? 3 : cols() + 1));
             list.add(new Setting("Animacje", yes(c.animations), () -> c.animations = !c.animations));
             list.add(new Setting("Tło HUD", yes(c.background), () -> c.background = !c.background));
-            list.add(new Setting("Akcent HUD", Hud.ACCENT_NAMES[c.accent % 6], () -> c.accent = (c.accent + 1) % 6));
             list.add(new Setting("Przyciąganie", yes(c.snap), () -> c.snap = !c.snap));
             list.add(new Setting("Układ HUD", "resetuj", this::resetLayout));
             list.add(new Setting("Wszystkie mody", "wyłącz", () -> mods.forEach(m -> {
@@ -174,8 +171,6 @@ public class EditorScreen extends Screen {
         if (e != null) {
             list.add(new Setting("Rozmiar", Math.round(e.scale * 100) + "%",
                     () -> e.scale = e.scale >= 1.95f ? 0.5f : e.scale + 0.25f));
-            list.add(new Setting("Kolor", e.color < 0 ? "globalny" : Hud.ACCENT_NAMES[e.color % 6],
-                    () -> e.color = e.color >= 5 ? -1 : e.color + 1));
             list.add(new Setting("Tło", yes(e.bg), () -> e.bg = !e.bg));
         }
         switch (open) {
@@ -193,7 +188,23 @@ public class EditorScreen extends Screen {
                     list.add(new Setting("Kolor", Crosshair.NAMES[c.crossColor % 6], () -> c.crossColor = (c.crossColor + 1) % 6));
                     list.add(new Setting("Rozmiar", "" + c.crossSize, () -> c.crossSize = c.crossSize % 10 + 1));
                     list.add(new Setting("Przerwa", "" + c.crossGap, () -> c.crossGap = (c.crossGap + 1) % 7));
+                    list.add(new Setting("Grubość", "" + c.thickness, () -> c.thickness = c.thickness % 3 + 1));
+                    list.add(new Setting("Kontur", yes(c.outline), () -> c.outline = !c.outline));
+                    list.add(new Setting("Kropka", yes(c.centerDot), () -> c.centerDot = !c.centerDot));
                 }
+                list.add(new Setting("Na graczu", yes(c.targetPlayer), () -> c.targetPlayer = !c.targetPlayer));
+                list.add(new Setting("Kolor gracza", Crosshair.NAMES[c.playerColor % 6], () -> c.playerColor = (c.playerColor + 1) % 6));
+                list.add(new Setting("Na mobie", yes(c.targetMob), () -> c.targetMob = !c.targetMob));
+                list.add(new Setting("Kolor moba", Crosshair.NAMES[c.mobColor % 6], () -> c.mobColor = (c.mobColor + 1) % 6));
+            }
+            case "FPS", "Ping", "CPS", "Prędkość", "Kierunek", "Serwer", "Głód", "Zasięg", "Pamięć RAM", "Czas gry" ->
+                    list.add(new Setting("Podpis", yes(c.labels), () -> c.labels = !c.labels));
+            case "Zegar" -> list.add(new Setting("Sekundy", yes(c.seconds), () -> c.seconds = !c.seconds));
+            case "Koordynaty" -> list.add(new Setting("Kierunek", yes(c.showDirection), () -> c.showDirection = !c.showDirection));
+            case "Śmierć" -> list.add(new Setting("Odległość", yes(c.deathDistance), () -> c.deathDistance = !c.deathDistance));
+            case "Klawisze" -> {
+                list.add(new Setting("Mysz", yes(c.mouseKeys), () -> c.mouseKeys = !c.mouseKeys));
+                list.add(new Setting("Spacja", yes(c.spaceKey), () -> c.spaceKey = !c.spaceKey));
             }
             case "Zoom (C)" -> list.add(new Setting("Siła", c.zoomPower + "x", () -> c.zoomPower = c.zoomPower >= 8 ? 2 : c.zoomPower + 1));
             case "Fullbright" -> list.add(new Setting("Jasność", "" + c.brightness, () -> c.brightness = c.brightness >= 16 ? 4 : c.brightness + 4));
@@ -221,7 +232,7 @@ public class EditorScreen extends Screen {
         return null;
     }
 
-    private int colW() { return Math.min(200, w() - 160); }
+    private int colW() { return Math.min(150, (w() - 28) / 2); }
     private int gridX() { return left() + w() - 132; }
     private int gridY() { return top() + 84; }
     private boolean painting() { return "Celownik".equals(open) && PendziClient.config.crossStyle == 4; }
@@ -234,8 +245,6 @@ public class EditorScreen extends Screen {
         c.paint = new String(cells);
     }
 
-    private static final String[] GRAD_NAMES = {"fiolet", "róż", "błękit", "turkus", "zieleń", "złoto", "pomarańcz", "czerwień"};
-    private static final int[] GRAD = {0xFF8B3DE0, 0xFFE8409A, 0xFF3D7BFF, 0xFF19C3C9, 0xFF2FBF6B, 0xFFE8B020, 0xFFF27A2E, 0xFFE5484D};
 
     private final Map<String, Float> anim = new HashMap<>();
     private final long opened = System.currentTimeMillis();
@@ -260,40 +269,14 @@ public class EditorScreen extends Screen {
         return now;
     }
 
-    /** Gładki prostokąt z poziomym gradientem, rysowany w prawdziwych pikselach ekranu. */
-    private void round(GuiGraphics g, int x, int y, int w, int h, int r, int from, int to) {
-        float k = (float) minecraft.getWindow().getGuiScale();
-        int pw = Math.round(w * k), ph = Math.round(h * k), pr = Math.round(r * k);
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(1 / k, 1 / k);
-        int i = 0;
-        while (i < pw) {
-            int edge = Math.min(i, pw - 1 - i);
-            int step = edge < pr ? 1 : Math.max(1, Math.round(k));
-            if (from == to && edge >= pr) step = pw - pr - i;
-            int next = Math.min(pw, i + Math.max(1, step));
-            int inset = 0;
-            if (edge < pr) {
-                double d = pr - edge - 0.5;
-                inset = (int) Math.round(pr - Math.sqrt(pr * pr - d * d));
-            }
-            g.fill(i, inset, next, ph - inset, mix(from, to, (float) i / pw));
-            i = next;
-        }
-        g.pose().popMatrix();
+    private static void box(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x + 1, y, x + w - 1, y + h, color);
+        g.fill(x, y + 1, x + 1, y + h - 1, color);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
     }
-
-    private void round(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
-        round(g, x, y, w, h, r, color, color);
-    }
-
-    private int first() { return GRAD[PendziClient.config.grad1 % GRAD.length]; }
-    private int second() { return GRAD[PendziClient.config.grad2 % GRAD.length]; }
 
     private void button(GuiGraphics g, String label, int x, int y, int w, boolean active, boolean hover) {
-        if (active) round(g, x, y, w, 16, 7, first(), second());
-        else round(g, x, y, w, 16, 7, hover ? 0xFF48336A : BUTTON);
+        box(g, x, y, w, 16, active ? ON : hover ? HOVER : BUTTON);
         g.drawString(font, label, x + (w - font.width(label)) / 2, y + 4, WHITE, false);
     }
 
@@ -336,8 +319,7 @@ public class EditorScreen extends Screen {
     private void drawMenu(GuiGraphics g, int mouseX, int mouseY) {
         Config c = PendziClient.config;
         int x = left(), y = top();
-        round(g, x - 1, y - 1, w() + 2, h() + 2, 13, first(), second());
-        round(g, x, y, w(), h(), 12, BG);
+        box(g, x, y, w(), h(), BG);
         g.pose().pushMatrix();
         g.pose().translate(x + 10, y + 9);
         g.pose().scale(0.22f, 0.22f);
@@ -362,17 +344,15 @@ public class EditorScreen extends Screen {
             boolean over = in(mouseX, mouseY, cx, cy, cw, 46) && mouseY >= y + 56 && mouseY < y + h() - 6;
             float hover = animate("h" + m.name(), over), power = animate("o" + m.name(), on);
             cy -= Math.round(hover * 2);
-            if (hover > 0.05f || power > 0.05f)
-                round(g, cx - 1, cy - 1, cw + 2, 48, 9, mix(CARD, first(), Math.max(hover, power)),
-                        mix(CARD, second(), Math.max(hover, power)));
-            round(g, cx, cy, cw, 46, 8, mix(CARD, 0xFF30224A, hover));
+            box(g, cx, cy, cw, 46, mix(CARD, HOVER, hover));
+            g.fill(cx + 1, cy + 44, cx + 1 + Math.round((cw - 2) * power), cy + 46, ON);
             g.renderItem(new ItemStack(m.icon()), cx + 6, cy + 6);
             String name = (c.favorites.contains(m.name()) ? "★ " : "") + m.name();
             g.drawString(font, font.plainSubstrByWidth(name, cw - 28), cx + 26, cy + 10, on ? WHITE : GREY, false);
             g.drawString(font, on ? "Włączone" : "Wyłączone", cx + 7, cy + 31, mix(GREY, WHITE, power), false);
             int sx = cx + cw - 29;
-            round(g, sx, cy + 28, 23, 13, 6, mix(0xFF4A3D5E, first(), power), mix(0xFF4A3D5E, second(), power));
-            round(g, sx + 2 + Math.round(power * 10), cy + 30, 9, 9, 4, WHITE);
+            box(g, sx, cy + 28, 23, 13, mix(0xFF3A3A42, ON, power));
+            box(g, sx + 2 + Math.round(power * 10), cy + 30, 9, 9, WHITE);
         }
         g.disableScissor();
     }
@@ -380,7 +360,7 @@ public class EditorScreen extends Screen {
     private void drawDetails(GuiGraphics g, int mouseX, int mouseY) {
         Config c = PendziClient.config;
         int x = left(), y = top();
-        g.drawString(font, "global".equals(open) ? "Ustawienia" : open, x + 12, y + 56, second(), false);
+        g.drawString(font, "global".equals(open) ? "Ustawienia" : open, x + 12, y + 56, ON, false);
         int line = y + 68;
         var desc = Component.literal(DESC.getOrDefault(open, "Wygląd menu i HUD."));
         for (var text : font.split(desc, w() - 24)) {
@@ -392,14 +372,13 @@ public class EditorScreen extends Screen {
         for (int i = 0; i < n; i++)
             button(g, list.get(i).label() + ": " + list.get(i).value(), settingX(i, n), settingY(i, n), colW(), false,
                     in(mouseX, mouseY, settingX(i, n), settingY(i, n), colW(), 16));
-        if ("global".equals(open)) round(g, x + 12, y + h() - 40, w() - 24, 10, 5, first(), second());
         button(g, "Gotowe", x + w() / 2 - 40, y + h() - 22, 80, true, false);
         if (painting()) {
             for (int i = 0; i < 225; i++) {
                 int px = gridX() + i % 15 * 8, py = gridY() + i / 15 * 8, p = c.paint.charAt(i) - '0';
                 g.fill(px, py, px + 7, py + 7, p > 0 ? Crosshair.COLORS[(p - 1) % 6] : i == 112 ? 0xFF4A5066 : BUTTON);
             }
-        } else if ("Celownik".equals(open)) Crosshair.draw(g, x + w() - 72, y + 144);
+        } else if ("Celownik".equals(open)) Crosshair.draw(g, x + w() / 2, y + h() - 42);
     }
 
     private Config.El at(double mx, double my) {

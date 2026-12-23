@@ -37,6 +37,9 @@ public class Config {
     public java.util.List<String> favorites = new java.util.ArrayList<>();
     public int grad1 = 0, grad2 = 1, columns = 4;
     public boolean animations = true;
+    public boolean targetPlayer = true, targetMob = false, outline = true, centerDot = false;
+    public int playerColor = 2, mobColor = 4, thickness = 1;
+    public boolean labels = true, seconds = false, mouseKeys = true, spaceKey = true, showDirection = true, deathDistance = true;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
