@@ -9,6 +9,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      - name: Ukladanie plikow
+        run: |
+          shopt -s nullglob
+          J=src/main/java/pl/pendzi/client
+          R=src/main/resources
+          A=$R/assets/pendzi
+          mkdir -p $J/mixin $A/lang $A/textures
+          for f in *.java; do
+            case $f in
+              *Mixin.java|OptionAccessor.java) mv $f $J/mixin/ ;;
+              *) mv $f $J/ ;;
+            esac
+          done
+          for f in fabric.mod.json pendzi.mixins.json; do [ -f $f ] && mv $f $R/ || true; done
+          [ -f en_us.json ] && mv en_us.json $A/lang/ || true
+          [ -f icon.png ] && mv icon.png $A/ || true
+          for f in logo.png watermark.png loading.png; do [ -f $f ] && mv $f $A/textures/ || true; done
+          sed -i 's/^version=.*/version=2.8.0/' gradle.properties
       - run: chmod +x gradlew && ./gradlew build
       - uses: actions/upload-artifact@v4
         with:
