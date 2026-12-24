@@ -24,7 +24,7 @@ import java.util.EnumSet;
 
 public class PendziClient implements ClientModInitializer {
     public static Config config;
-    public static KeyMapping menu, zoom, waypoint, profile, freelook, copy;
+    public static KeyMapping menu, zoom, waypoint, profile, freelook, copy, sprintKey;
     public static boolean looking;
     public static float lookYaw, lookPitch;
     private static net.minecraft.client.CameraType oldCamera;
@@ -57,6 +57,8 @@ public class PendziClient implements ClientModInitializer {
 
         copy = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.copy",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+        sprintKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.sprint",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
         Extras.registerChat();
 
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (g, delta) -> {
@@ -77,6 +79,7 @@ public class PendziClient implements ClientModInitializer {
             Hud.countClicks();
             if (mc.player == null || mc.options.hideGui || mc.screen instanceof EditorScreen) return;
             Extras.lowHealth(g);
+            status(g);
             for (Hud.Part p : Hud.parts())
                 if (p.el().on) Hud.draw(g, p);
         });
@@ -84,6 +87,12 @@ public class PendziClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menu.consumeClick()) mc.setScreen(new EditorScreen());
             swapMenus(mc);
+            while (sprintKey.consumeClick()) {
+                config.sprint = !config.sprint;
+                if (!config.sprint) mc.options.keySprint.setDown(false);
+                if (mc.player != null) mc.player.displayClientMessage(
+                        Component.literal("Auto sprint: " + (config.sprint ? "ON" : "OFF")), true);
+            }
             Extras.tnt(mc);
             Cosmetics.tick();
             while (copy.consumeClick()) Extras.copyLast(mc);
@@ -105,8 +114,8 @@ public class PendziClient implements ClientModInitializer {
         });
     }
 
-    private void swapMenus(Minecraft mc) {
-        if (!config.customMenu || mc.getOverlay() != null || mc.screen == null || mc.screen == MenuScreen.vanilla) return;
+    public static void swapMenus(Minecraft mc) {
+        if (config == null || !config.customMenu || mc.getOverlay() != null || mc.screen == null || mc.screen == MenuScreen.vanilla) return;
         if (mc.screen.getClass() == TitleScreen.class) mc.setScreen(new MenuScreen(false));
         else if (mc.screen instanceof PauseScreen pause && pause.showsPauseMenu()) mc.setScreen(new MenuScreen(true));
     }
@@ -151,6 +160,13 @@ public class PendziClient implements ClientModInitializer {
         if (mc.player != null) mc.player.displayClientMessage(Component.literal("Profil " + (next + 1)), true);
     }
 
+    /** Napis nad hotbarem z lewej: co jest teraz przełączone na stałe. */
+    private void status(net.minecraft.client.gui.GuiGraphics g) {
+        String text = (config.sprint ? "[Sprint] " : "") + (config.sneak ? "[Skradanie]" : "");
+        if (!text.isEmpty())
+            g.drawString(Minecraft.getInstance().font, text, 4, g.guiHeight() - 12, 0xFF8B5CF6);
+    }
+
     private void updateLook(Minecraft mc) {
         boolean want = config.freelook && mc.player != null && mc.screen == null && freelook.isDown();
         if (want == looking) return;
@@ -180,6 +196,16 @@ public class PendziClient implements ClientModInitializer {
             config.deathX = mc.player.getBlockX();
             config.deathY = mc.player.getBlockY();
             config.deathZ = mc.player.getBlockZ();
+            // jeden waypoint na ostatni zgon w tym świecie
+            String here = world(mc);
+            config.points.removeIf(w -> w.name.equals("Zgon") && w.world.equals(here));
+            Config.Waypoint point = new Config.Waypoint();
+            point.world = here;
+            point.name = "Zgon";
+            point.x = config.deathX;
+            point.y = config.deathY;
+            point.z = config.deathZ;
+            config.points.add(point);
             config.save();
         }
         wasDead = dead;

@@ -17,7 +17,9 @@ public class Hud {
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
     private static final ArrayDeque<Long> clicks = new ArrayDeque<>();
-    private static boolean wasDown;
+    private static boolean wasDown, wasRight;
+    private static final ArrayDeque<Long> rightClicks = new ArrayDeque<>();
+    private static int bestCombo, valueColor;
 
     public static List<Part> parts() {
         Config c = PendziClient.config;
@@ -50,6 +52,11 @@ public class Hud {
             }
         }
         wasDown = down;
+        boolean right = GLFW.glfwGetMouseButton(mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        if (right && !wasRight && mc.screen == null) rightClicks.add(now);
+        wasRight = right;
+        while (!rightClicks.isEmpty() && now - rightClicks.peek() > 1000) rightClicks.poll();
+        bestCombo = Math.max(bestCombo, combo);
         if (now - lastHit > 3000 || mc.player != null && mc.player.hurtTime > 0) combo = 0;
         while (!clicks.isEmpty() && now - clicks.peek() > 1000) clicks.poll();
     }
@@ -75,14 +82,28 @@ public class Hud {
         return size;
     }
 
+    /** Odpowiednik pozycji w drugim wymiarze, żeby łatwiej stawiać portale. */
+    private static String netherSuffix(Minecraft mc) {
+        var dimension = mc.level.dimension();
+        int x = mc.player.getBlockX(), z = mc.player.getBlockZ();
+        if (dimension == net.minecraft.world.level.Level.OVERWORLD) return "  [Nether " + x / 8 + " " + z / 8 + "]";
+        if (dimension == net.minecraft.world.level.Level.NETHER) return "  [Świat " + x * 8 + " " + z * 8 + "]";
+        return "";
+    }
+
     private static String line(String name) {
         Minecraft mc = Minecraft.getInstance();
         return switch (name) {
-            case "fps" -> "FPS: " + mc.getFps();
-            case "cps" -> "CPS: " + clicks.size();
+            case "fps" -> {
+                valueColor = mc.getFps() >= 60 ? 0 : mc.getFps() >= 30 ? 0xFFFFD75E : 0xFFFF6B6B;
+                yield "FPS: " + mc.getFps();
+            }
+            case "cps" -> "CPS: " + clicks.size() + " | " + rightClicks.size();
             case "ping" -> {
                 var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-                yield "Ping: " + (info == null ? 0 : info.getLatency()) + " ms";
+                int ms = info == null ? 0 : info.getLatency();
+                valueColor = ms < 80 ? 0 : ms < 150 ? 0xFFFFD75E : 0xFFFF6B6B;
+                yield "Ping: " + ms + " ms";
             }
             case "speed" -> {
                 double dx = mc.player.getX() - mc.player.xo, dz = mc.player.getZ() - mc.player.zo;
@@ -116,10 +137,10 @@ public class Hud {
             case "reach" -> String.format("Zasięg: %.2f", lastReach);
             case "item" -> "Item: " + (mc.player.getMainHandItem().isEmpty() ? "brak"
                     : mc.player.getMainHandItem().getHoverName().getString() + " x" + mc.player.getMainHandItem().getCount());
-            case "combo" -> "Combo: " + combo;
+            case "combo" -> "Combo: " + combo + "  (max " + bestCombo + ")";
             default -> "XYZ: " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " "
                     + mc.player.getBlockZ()
-                    + (PendziClient.config.showDirection ? " (" + mc.player.getDirection().getName() + ")" : "");
+                    + (PendziClient.config.showDirection ? " (" + mc.player.getDirection().getName() + ")" : "") + netherSuffix(mc);
         };
     }
 
@@ -199,8 +220,8 @@ public class Hud {
         Config c = PendziClient.config;
         int y = 40;
         if (c.mouseKeys) {
-            key(g, "LPM", 0, y, 28, o.keyAttack.isDown());
-            key(g, "PPM", 30, y, 28, o.keyUse.isDown());
+            key(g, "LPM " + clicks.size(), 0, y, 28, o.keyAttack.isDown());
+            key(g, "PPM " + rightClicks.size(), 30, y, 28, o.keyUse.isDown());
             y += 20;
         }
         if (c.spaceKey) {
@@ -214,7 +235,8 @@ public class Hud {
         var inv = Minecraft.getInstance().player.getInventory();
         int n = 0;
         for (int i = 0; i < inv.getContainerSize(); i++)
-            if (inv.getItem(i).is(item)) n += inv.getItem(i).getCount();
+            if (inv.getItem(i).is(item) || item == Items.ARROW
+                    && inv.getItem(i).getItem() instanceof net.minecraft.world.item.ArrowItem) n += inv.getItem(i).getCount();
         box(g, 36, 16);
         g.renderItem(new ItemStack(item), 0, 0);
         g.drawString(Minecraft.getInstance().font, "x" + n, 19, 4, 0xFFFFFFFF);
@@ -227,7 +249,9 @@ public class Hud {
         for (var e : mc.player.getActiveEffects()) {
             int s = e.getDuration() / 20;
             String time = e.isInfiniteDuration() ? "**:**" : String.format("%d:%02d", s / 60, s % 60);
-            lines.add(e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1) + "  " + time);
+            String text = e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1) + "  " + time;
+            if (!e.isInfiniteDuration() && s <= 10 && System.currentTimeMillis() / 300 % 2 == 0) text = "! " + text;
+            lines.add(text);
         }
         if (lines.isEmpty() && mc.screen instanceof EditorScreen) lines.add("Efekty  0:00");
         int w = 0, y = 0;
