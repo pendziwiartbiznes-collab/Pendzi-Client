@@ -90,6 +90,11 @@ public class EditorScreen extends Screen {
         mods.add(new Mod("Fioletowy obrys", "Widok", Items.PURPLE_STAINED_GLASS, () -> c.violetOutline, () -> c.violetOutline = !c.violetOutline, null));
         mods.add(new Mod("Ukryj tablicę", "Widok", Items.PAPER, () -> c.hideScoreboard, () -> c.hideScoreboard = !c.hideScoreboard, null));
         mods.add(new Mod("Ukryj bossbar", "Widok", Items.DRAGON_HEAD, () -> c.hideBossBar, () -> c.hideBossBar = !c.hideBossBar, null));
+        mods.add(new Mod("Niskie HP", "PvP", Items.RED_DYE, () -> c.hpWarning, () -> c.hpWarning = !c.hpWarning, null));
+        mods.add(new Mod("Podgląd shulkera", "HUD", Items.SHULKER_BOX, () -> c.shulkerPreview, () -> c.shulkerPreview = !c.shulkerPreview, null));
+        mods.add(new Mod("Licznik TNT", "PvP", Items.TNT, () -> c.tntTimer, () -> c.tntTimer = !c.tntTimer, null));
+        mods.add(new Mod("Kopiowanie czatu", "HUD", Items.WRITABLE_BOOK, () -> c.chatCopy, () -> c.chatCopy = !c.chatCopy, null));
+        mods.add(new Mod("Filtr powtórek", "HUD", Items.HOPPER, () -> c.chatFilter, () -> c.chatFilter = !c.chatFilter, null));
         mods.add(new Mod("Nasze menu", "Widok", Items.ITEM_FRAME, () -> c.customMenu, () -> c.customMenu = !c.customMenu, null));
         mods.add(new Mod("Święta", "Widok", Items.SNOWBALL, () -> c.christmas, () -> c.christmas = !c.christmas, null));
         mods.add(new Mod("Auto sprint", "PvP", Items.LEATHER_BOOTS, () -> c.sprint, () -> {
@@ -145,6 +150,11 @@ public class EditorScreen extends Screen {
             Map.entry("Fioletowy obrys", "Fioletowa ramka wskazywanego bloku."),
             Map.entry("Ukryj tablicę", "Chowa tablicę wyników z boku."),
             Map.entry("Ukryj bossbar", "Chowa pasek bossa."),
+            Map.entry("Niskie HP", "Czerwone krawędzie, gdy masz mało życia."),
+            Map.entry("Podgląd shulkera", "Zawartość shulkera po najechaniu w ekwipunku."),
+            Map.entry("Licznik TNT", "Czas do wybuchu nad odpalonym TNT."),
+            Map.entry("Kopiowanie czatu", "Przycisk [kopiuj] przy komunikatach. J kopiuje ostatnią wiadomość."),
+            Map.entry("Filtr powtórek", "Ukrywa identyczne wiadomości przez 5 sekund."),
             Map.entry("FPS", "Liczba klatek na sekundę."),
             Map.entry("Ping", "Opóźnienie do serwera w milisekundach."),
             Map.entry("CPS", "Kliknięcia lewym przyciskiem na sekundę."),
@@ -239,6 +249,7 @@ public class EditorScreen extends Screen {
             case "Zmiana czasu" -> list.add(new Setting("Pora",
                     c.time == 1000 ? "rano" : c.time == 6000 ? "południe" : c.time == 12500 ? "zachód" : "noc",
                     () -> c.time = c.time == 1000 ? 6000 : c.time == 6000 ? 12500 : c.time == 12500 ? 18000 : 1000));
+            case "Niskie HP" -> list.add(new Setting("Próg serc", "" + c.hpHearts, () -> c.hpHearts = c.hpHearts % 7 + 1));
             case "Zoom (C)" -> list.add(new Setting("Siła", c.zoomPower + "x", () -> c.zoomPower = c.zoomPower >= 8 ? 2 : c.zoomPower + 1));
             case "Fullbright" -> list.add(new Setting("Jasność", "" + c.brightness, () -> c.brightness = c.brightness >= 16 ? 4 : c.brightness + 4));
             case "Bez deszczu" -> list.add(new Setting("Usuń też burzę", yes(c.noThunder), () -> c.noThunder = !c.noThunder));

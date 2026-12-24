@@ -21,7 +21,7 @@ import java.util.EnumSet;
 
 public class PendziClient implements ClientModInitializer {
     public static Config config;
-    public static KeyMapping menu, zoom, waypoint, profile, freelook;
+    public static KeyMapping menu, zoom, waypoint, profile, freelook, copy;
     public static boolean looking;
     public static float lookYaw, lookPitch;
     private static net.minecraft.client.CameraType oldCamera;
@@ -43,6 +43,10 @@ public class PendziClient implements ClientModInitializer {
         freelook = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.freelook",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
 
+        copy = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.copy",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+        Extras.registerChat();
+
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (g, delta) -> {
             if (!config.hideScoreboard) original.render(g, delta);
         });
@@ -60,6 +64,7 @@ public class PendziClient implements ClientModInitializer {
             Minecraft mc = Minecraft.getInstance();
             Hud.countClicks();
             if (mc.player == null || mc.options.hideGui || mc.screen instanceof EditorScreen) return;
+            Extras.lowHealth(g);
             for (Hud.Part p : Hud.parts())
                 if (p.el().on) Hud.draw(g, p);
         });
@@ -67,6 +72,8 @@ public class PendziClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menu.consumeClick()) mc.setScreen(new EditorScreen());
             swapMenus(mc);
+            Extras.tnt(mc);
+            while (copy.consumeClick()) Extras.copyLast(mc);
             updateLook(mc);
             while (waypoint.consumeClick()) addWaypoint(mc);
             while (profile.consumeClick()) switchProfile(mc, (config.profile + 1) % 3);
