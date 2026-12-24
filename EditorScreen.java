@@ -4,6 +4,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -50,16 +52,21 @@ public class EditorScreen extends Screen {
         else minecraft.setScreen(parent);
     }
 
-    private int w() { return Math.min(480, width - 16); }
-    private int h() { return Math.min(290, height - 16); }
+    private static final int SIDE = 96;
+    private int w() { return Math.min(540, width - 12); }
+    private int h() { return Math.min(300, height - 12); }
     private int left() { return (width - w()) / 2; }
     private int top() { return (height - h()) / 2; }
+    private int mainX() { return left() + SIDE; }
+    private int mainW() { return w() - SIDE; }
     private int cols() { return Math.clamp(PendziClient.config.columns, 3, 5); }
-    private int cardW() { return (w() - 16 - (cols() - 1) * 3) / cols(); }
-    private int cardX(int i) { return left() + 8 + (i % cols()) * (cardW() + 3); }
-    private int cardY(int i) { return top() + 58 + (i / cols()) * 67 - Math.round(scrollShown); }
-    private int settingX(int i, int n) { return left() + 12 + (n > 6 && !painting() ? (i % 2) * (colW() + 4) : 0); }
-    private int settingY(int i, int n) { return top() + 90 + (n > 6 && !painting() ? i / 2 : i) * 20; }
+    private int cardW() { return (mainW() - 16 - (cols() - 1) * 4) / cols(); }
+    private int cardX(int i) { return mainX() + 8 + (i % cols()) * (cardW() + 4); }
+    private int cardY(int i) { return top() + 34 + (i / cols()) * 68 - Math.round(scrollShown); }
+    private int settingX(int i, int n) { return mainX() + 10 + (n > 6 && !painting() ? (i % 2) * (colW() + 4) : 0); }
+    private int settingY(int i, int n) { return top() + 72 + (n > 6 && !painting() ? i / 2 : i) * 20; }
+    private int navY(int i) { return top() + 46 + i * 20; }
+    private int footY(int i) { return top() + h() - 64 + i * 20; }
 
     private void hud(String name, String category, Item icon, Config.El e, String settings) {
         mods.add(new Mod(name, category, icon, () -> e.on, () -> e.on = !e.on, name));
@@ -214,6 +221,9 @@ public class EditorScreen extends Screen {
         if ("global".equals(open)) {
             list.add(new Setting("Kafelki w rzędzie", "" + cols(), () -> c.columns = cols() >= 5 ? 3 : cols() + 1));
             list.add(new Setting("Animacje", yes(c.animations), () -> c.animations = !c.animations));
+            list.add(new Setting("Krycie tła HUD", c.hudOpacity + "%", () -> c.hudOpacity = c.hudOpacity >= 100 ? 20 : c.hudOpacity + 20));
+            list.add(new Setting("Dźwięki menu", yes(c.menuSounds), () -> c.menuSounds = !c.menuSounds));
+            list.add(new Setting("Przyciemnienie", yes(c.menuDim), () -> c.menuDim = !c.menuDim));
             list.add(new Setting("Tło HUD", yes(c.background), () -> c.background = !c.background));
             list.add(new Setting("Przyciąganie", yes(c.snap), () -> c.snap = !c.snap));
             list.add(new Setting("Układ HUD", "resetuj", this::resetLayout));
@@ -273,7 +283,16 @@ public class EditorScreen extends Screen {
                     c.time == 1000 ? "rano" : c.time == 6000 ? "południe" : c.time == 12500 ? "zachód" : "noc",
                     () -> c.time = c.time == 1000 ? 6000 : c.time == 6000 ? 12500 : c.time == 12500 ? 18000 : 1000));
             case "Niskie HP" -> list.add(new Setting("Próg serc", "" + c.hpHearts, () -> c.hpHearts = c.hpHearts % 7 + 1));
-            case "Zoom (C)" -> list.add(new Setting("Siła", c.zoomPower + "x", () -> c.zoomPower = c.zoomPower >= 8 ? 2 : c.zoomPower + 1));
+            case "Podgląd shulkera" -> list.add(new Setting("Miejsce", c.shulkerAtCursor ? "przy myszy" : "u góry",
+                    () -> c.shulkerAtCursor = !c.shulkerAtCursor));
+            case "Peleryna Arcane", "Peleryna Angel" -> {
+                list.add(new Setting("Połysk", yes(c.capeShine), () -> c.capeShine = !c.capeShine));
+                list.add(new Setting("Na elytrze", yes(c.capeElytra), () -> c.capeElytra = !c.capeElytra));
+            }
+            case "Zoom (C)" -> {
+                list.add(new Setting("Płynny", yes(c.smoothZoom), () -> c.smoothZoom = !c.smoothZoom));
+                list.add(new Setting("Siła", c.zoomPower + "x", () -> c.zoomPower = c.zoomPower >= 8 ? 2 : c.zoomPower + 1));
+            }
             case "Fullbright" -> list.add(new Setting("Jasność", "" + c.brightness, () -> c.brightness = c.brightness >= 16 ? 4 : c.brightness + 4));
             case "Bez deszczu" -> list.add(new Setting("Usuń też burzę", yes(c.noThunder), () -> c.noThunder = !c.noThunder));
             case "Święta" -> {
@@ -299,9 +318,9 @@ public class EditorScreen extends Screen {
         return null;
     }
 
-    private int colW() { return Math.min(150, (w() - 28) / 2); }
+    private int colW() { return Math.min(150, (mainW() - 24) / 2); }
     private int gridX() { return left() + w() - 132; }
-    private int gridY() { return top() + 84; }
+    private int gridY() { return top() + 72; }
     private boolean painting() { return "Celownik".equals(open) && PendziClient.config.crossStyle == 4; }
 
     private void paintAt(double mx, double my, int button) {
@@ -373,6 +392,7 @@ public class EditorScreen extends Screen {
                 if (p.el().on) sizes.put(p.name(), Hud.draw(g, p));
             return;
         }
+        if (c.menuDim) g.fill(0, 0, width, height, 0x88000000);
         float intro = c.animations ? Math.min(1f, (time - opened) / 220f) : 1;
         float ease = 1 - (1 - intro) * (1 - intro) * (1 - intro);
         g.pose().pushMatrix();
@@ -383,41 +403,71 @@ public class EditorScreen extends Screen {
         g.pose().popMatrix();
     }
 
+    private static final Identifier ICON = Identifier.fromNamespaceAndPath("pendzi", "icon.png");
+
+    private void click() {
+        if (PendziClient.config.menuSounds)
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.4f));
+    }
+
+    private void nav(GuiGraphics g, String label, int y, boolean active, int mouseX, int mouseY) {
+        int x = left() + 6;
+        boolean over = in(mouseX, mouseY, x, y, SIDE - 12, 18);
+        if (active || over) box(g, x, y, SIDE - 12, 18, active ? 0xFF241A3D : HOVER);
+        if (active) g.fill(x, y + 3, x + 2, y + 15, ON);
+        g.drawString(font, label, x + 8, y + 5, active || over ? WHITE : GREY, false);
+    }
+
     private void drawMenu(GuiGraphics g, int mouseX, int mouseY) {
-        Config c = PendziClient.config;
         int x = left(), y = top();
+        box(g, x - 1, y - 1, w() + 2, h() + 2, 0xFF26262E);
         box(g, x, y, w(), h(), BG);
+        g.fill(x, y + 1, x + SIDE, y + h() - 1, 0xFF0E0E12);
+        g.fill(x + SIDE, y, x + SIDE + 1, y + h(), 0xFF22222A);
+
         g.pose().pushMatrix();
-        g.pose().translate(x + 10, y + 9);
-        g.pose().scale(0.22f, 0.22f);
-        g.blit(RenderPipelines.GUI_TEXTURED, LOGO, 0, 0, 0f, 0f, 720, 79, 720, 79);
+        g.pose().translate(x + 8, y + 8);
+        g.pose().scale(24f / 128, 24f / 128);
+        g.blit(RenderPipelines.GUI_TEXTURED, ICON, 0, 0, 0f, 0f, 128, 128, 128, 128);
         g.pose().popMatrix();
-        button(g, "Ustawienia", x + w() - 152, y + 10, 68, "global".equals(open),
-                in(mouseX, mouseY, x + w() - 152, y + 10, 68, 16));
-        button(g, "Wróć", x + w() - 58, y + 35, 50, false, in(mouseX, mouseY, x + w() - 58, y + 35, 50, 16));
-        if (minecraft.player != null) button(g, "Edytuj HUD", x + w() - 80, y + 10, 72, false, in(mouseX, mouseY, x + w() - 80, y + 10, 72, 16));
+        g.drawString(font, "Pendzi", x + 37, y + 11, WHITE, false);
+        g.drawString(font, "Client", x + 37, y + 21, ON, false);
+
         for (int i = 0; i < TABS.length; i++)
-            button(g, TABS[i], x + 8 + i * 62, y + 35, 58, i == tab, in(mouseX, mouseY, x + 8 + i * 62, y + 35, 58, 16));
+            nav(g, TABS[i], navY(i), i == tab && !"global".equals(open), mouseX, mouseY);
+        nav(g, "Ustawienia", footY(0), "global".equals(open), mouseX, mouseY);
+        if (minecraft.player != null) nav(g, "Edytuj HUD", footY(1), false, mouseX, mouseY);
+        nav(g, "Wróć", footY(2), false, mouseX, mouseY);
 
         if (open != null) {
             drawDetails(g, mouseX, mouseY);
             return;
         }
-        g.enableScissor(x, y + 56, x + w(), y + h() - 6);
         List<Mod> list = visible();
+        g.drawString(font, TABS[tab], mainX() + 10, y + 13, WHITE, false);
+        String count = list.stream().filter(m -> m.on().getAsBoolean()).count() + "/" + list.size() + " włączonych";
+        g.drawString(font, count, x + w() - 10 - font.width(count), y + 13, GREY, false);
+        g.fill(mainX() + 8, y + 27, x + w() - 8, y + 28, 0xFF22222A);
+
+        g.enableScissor(mainX(), y + 32, x + w(), y + h() - 4);
         for (int i = 0; i < list.size(); i++) {
             Mod m = list.get(i);
             int cx = cardX(i), cy = cardY(i), cw = cardW();
             boolean on = m.on().getAsBoolean();
-            boolean over = in(mouseX, mouseY, cx, cy, cw, 64) && mouseY >= y + 56 && mouseY < y + h() - 6;
+            boolean over = in(mouseX, mouseY, cx, cy, cw, 64) && mouseY >= y + 32 && mouseY < y + h() - 4;
             float hover = animate("h" + m.name(), over), power = animate("o" + m.name(), on);
             box(g, cx, cy, cw, 64, mix(0xFF25252B, ON, hover));
             box(g, cx + 1, cy + 1, cw - 2, 62, mix(CARD, HOVER, hover * 0.5f));
             box(g, cx + cw / 2 - 12, cy + 5, 24, 22, mix(0xFF1F1F25, 0xFF2D2147, power));
             g.renderItem(new ItemStack(m.icon()), cx + cw / 2 - 8, cy + 8 - Math.round(hover * 2));
-            if (c.favorites.contains(m.name())) g.drawString(font, "★", cx + 5, cy + 5, ON, false);
-            String name = font.plainSubstrByWidth(m.name(), cw - 6);
-            g.drawString(font, name, cx + (cw - font.width(name)) / 2, cy + 32, on ? WHITE : GREY, false);
+            if (PendziClient.config.favorites.contains(m.name())) g.drawString(font, "★", cx + 5, cy + 5, ON, false);
+            // długie nazwy zmniejszamy zamiast ucinać
+            float scale = Math.min(1f, (cw - 6f) / font.width(m.name()));
+            g.pose().pushMatrix();
+            g.pose().translate(cx + cw / 2f - font.width(m.name()) * scale / 2, cy + 33);
+            g.pose().scale(scale, scale);
+            g.drawString(font, m.name(), 0, 0, on ? WHITE : GREY, false);
+            g.pose().popMatrix();
             box(g, cx + 4, cy + 46, cw - 8, 14, mix(BUTTON, ON, power));
             String state = on ? "Włączony" : "Wyłączony";
             g.drawString(font, state, cx + (cw - font.width(state)) / 2, cy + 49, mix(GREY, WHITE, power), false);
@@ -427,12 +477,12 @@ public class EditorScreen extends Screen {
 
     private void drawDetails(GuiGraphics g, int mouseX, int mouseY) {
         Config c = PendziClient.config;
-        int x = left(), y = top();
-        g.drawString(font, "global".equals(open) ? "Ustawienia" : open, x + 12, y + 56, ON, false);
-        int line = y + 68;
+        int x = mainX() + 10, y = top();
+        g.drawString(font, "global".equals(open) ? "Ustawienia" : open, x, y + 13, ON, false);
+        int line = y + 32;
         var desc = Component.literal(DESC.getOrDefault(open, "Wygląd menu i HUD."));
-        for (var text : font.split(desc, w() - 24)) {
-            g.drawString(font, text, x + 12, line, GREY, false);
+        for (var text : font.split(desc, mainW() - 20)) {
+            g.drawString(font, text, x, line, GREY, false);
             line += 9;
         }
         List<Setting> list = settings();
@@ -440,13 +490,22 @@ public class EditorScreen extends Screen {
         for (int i = 0; i < n; i++)
             button(g, list.get(i).label() + ": " + list.get(i).value(), settingX(i, n), settingY(i, n), colW(), false,
                     in(mouseX, mouseY, settingX(i, n), settingY(i, n), colW(), 16));
-        button(g, "Gotowe", x + w() / 2 - 40, y + h() - 22, 80, true, false);
+        button(g, "Gotowe", mainX() + mainW() / 2 - 40, y + h() - 22, 80, true, false);
         if (painting()) {
             for (int i = 0; i < 225; i++) {
                 int px = gridX() + i % 15 * 8, py = gridY() + i / 15 * 8, p = c.paint.charAt(i) - '0';
                 g.fill(px, py, px + 7, py + 7, p > 0 ? Crosshair.COLORS[(p - 1) % 6] : i == 112 ? 0xFF4A5066 : BUTTON);
             }
-        } else if ("Celownik".equals(open)) Crosshair.draw(g, x + w() / 2, y + h() - 42);
+        } else if ("Celownik".equals(open)) Crosshair.draw(g, mainX() + mainW() / 2, y + h() - 42);
+        else if (open.startsWith("Peleryna") && minecraft.player != null && c.cape.length() > 0) {
+            // podgląd tyłu peleryny
+            g.pose().pushMatrix();
+            g.pose().translate(mainX() + mainW() - 80, y + 72);
+            g.pose().scale(6, 6);
+            g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("pendzi", "textures/cape/" + c.cape + ".png"),
+                    0, 0, 1f, 1f, 10, 16, 64, 32);
+            g.pose().popMatrix();
+        }
     }
 
     private Config.El at(double mx, double my) {
@@ -471,40 +530,48 @@ public class EditorScreen extends Screen {
             return true;
         }
         int x = left(), y = top();
-        if (in(mx, my, x + w() - 152, y + 10, 68, 16)) {
-            open = "global";
-            return true;
-        }
-        if (in(mx, my, x + w() - 58, y + 35, 50, 16)) {
-            onClose();
-            return true;
-        }
-        if (minecraft.player != null && in(mx, my, x + w() - 80, y + 10, 72, 16)) {
-            editing = true;
-            open = null;
-            return true;
-        }
         for (int i = 0; i < TABS.length; i++)
-            if (in(mx, my, x + 8 + i * 62, y + 35, 58, 16)) {
+            if (in(mx, my, x + 6, navY(i), SIDE - 12, 18)) {
                 tab = i;
                 scroll = 0;
                 scrollShown = 0;
                 open = null;
+                click();
                 return true;
             }
+        if (in(mx, my, x + 6, footY(0), SIDE - 12, 18)) {
+            open = "global";
+            click();
+            return true;
+        }
+        if (minecraft.player != null && in(mx, my, x + 6, footY(1), SIDE - 12, 18)) {
+            editing = true;
+            open = null;
+            click();
+            return true;
+        }
+        if (in(mx, my, x + 6, footY(2), SIDE - 12, 18)) {
+            click();
+            onClose();
+            return true;
+        }
         if (open != null) {
             List<Setting> list = settings();
             int n = list.size();
             for (int i = 0; i < n; i++)
                 if (in(mx, my, settingX(i, n), settingY(i, n), colW(), 16)) {
                     list.get(i).next().run();
+                    click();
                     return true;
                 }
-            if (in(mx, my, x + w() / 2 - 40, y + h() - 22, 80, 16)) open = null;
+            if (in(mx, my, mainX() + mainW() / 2 - 40, y + h() - 22, 80, 16)) {
+                open = null;
+                click();
+            }
             paintAt(mx, my, event.button());
             return true;
         }
-        if (my < y + 56 || my >= y + h() - 6) return true;
+        if (my < y + 32 || my >= y + h() - 4) return true;
         List<Mod> list = visible();
         for (int i = 0; i < list.size(); i++) {
             Mod m = list.get(i);
@@ -514,6 +581,7 @@ public class EditorScreen extends Screen {
                 if (!c().favorites.remove(m.name())) c().favorites.add(m.name());
             } else if (in(mx, my, cx + 4, cy + 46, cw - 8, 14)) m.toggle().run();
             else open = m.name();
+            click();
             return true;
         }
         return true;
@@ -546,7 +614,7 @@ public class EditorScreen extends Screen {
             Config.El e = at(mx, my);
             if (e != null) e.scale = Math.clamp(e.scale + (float) sy * 0.1f, 0.5f, 2.5f);
         } else {
-            int max = Math.max(0, (visible().size() + cols() - 1) / cols() * 67 - (h() - 64));
+            int max = Math.max(0, (visible().size() + cols() - 1) / cols() * 68 - (h() - 40));
             scroll = Math.clamp(scroll - (int) (sy * 25), 0, max);
         }
         return true;

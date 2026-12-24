@@ -22,8 +22,14 @@ public class Cosmetics {
         var asset = new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("pendzi", "cape/" + name));
         try {
             NativeImage image = NativeImage.read(new ByteArrayInputStream(Base64.getDecoder().decode(CAPES.get(name))));
-            Minecraft.getInstance().getTextureManager()
-                    .register(asset.texturePath(), new DynamicTexture(() -> "pendzi_cape_" + name, image));
+            paintElytra(image);
+            var texture = new DynamicTexture(() -> "pendzi_cape_" + name, image);
+            Minecraft.getInstance().getTextureManager().register(asset.texturePath(), texture);
+            textures.put(name, texture);
+            int[] copy = new int[64 * 32];
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 64; x++) copy[y * 64 + x] = image.getPixel(x, y);
+            originals.put(name, copy);
             return asset;
         } catch (Exception e) {
             e.printStackTrace();
@@ -31,10 +37,49 @@ public class Cosmetics {
         }
     }
 
+    private static final Map<String, DynamicTexture> textures = new HashMap<>();
+    private static final Map<String, int[]> originals = new HashMap<>();
+    private static int lastFrame = -1;
+
+    /** Skrzydła elytry z tego samego wzoru, inaczej elytra z peleryną byłaby niewidoczna. */
+    private static void paintElytra(NativeImage image) {
+        for (int y = 0; y < 22; y++)
+            for (int x = 22; x < 46; x++) {
+                int u = 1 + Math.floorMod(x - 24, 10);
+                int v = 1 + Math.clamp((y - 2) * 16 / 20, 0, 15);
+                image.setPixel(x, y, image.getPixel(u, v));
+            }
+    }
+
+    /** Jasny pas przesuwający się po pelerynie. */
+    static void tick() {
+        Config c = PendziClient.config;
+        DynamicTexture texture = textures.get(c.cape);
+        if (texture == null) return;
+        int frame = c.capeShine ? (int) (System.currentTimeMillis() / 60 % 90) : -1;
+        if (frame == lastFrame && frame == -1) return;
+        lastFrame = frame;
+        int[] base = originals.get(c.cape);
+        NativeImage image = texture.getPixels();
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 64; x++) {
+                int color = base[y * 64 + x];
+                int distance = Math.abs(x + y - frame);
+                if (frame >= 0 && distance < 4 && color >>> 24 > 0) {
+                    float t = (4 - distance) / 8f;
+                    int r = color >> 16 & 255, gr = color >> 8 & 255, b = color & 255;
+                    color = color & 0xFF000000 | (int) (r + (255 - r) * t) << 16
+                            | (int) (gr + (255 - gr) * t) << 8 | (int) (b + (255 - b) * t);
+                }
+                image.setPixel(x, y, color);
+            }
+        texture.upload();
+    }
+
     public static PlayerSkin apply(Object player, PlayerSkin skin) {
         Config c = PendziClient.config;
         if (c == null || player != Minecraft.getInstance().player || !CAPES.containsKey(c.cape)) return skin;
         var cape = loaded.computeIfAbsent(c.cape, Cosmetics::load);
-        return cape == null ? skin : new PlayerSkin(skin.body(), cape, skin.elytra(), skin.model(), skin.secure());
+        return cape == null ? skin : new PlayerSkin(skin.body(), cape, c.capeElytra ? cape : skin.elytra(), skin.model(), skin.secure());
     }
 }

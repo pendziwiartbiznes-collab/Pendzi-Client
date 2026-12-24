@@ -85,6 +85,7 @@ public class PendziClient implements ClientModInitializer {
             while (menu.consumeClick()) mc.setScreen(new EditorScreen());
             swapMenus(mc);
             Extras.tnt(mc);
+            Cosmetics.tick();
             while (copy.consumeClick()) Extras.copyLast(mc);
             updateLook(mc);
             while (waypoint.consumeClick()) addWaypoint(mc);

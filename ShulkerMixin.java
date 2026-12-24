@@ -16,6 +16,6 @@ public class ShulkerMixin {
 
     @Inject(method = "render", at = @At("TAIL"), require = 0)
     private void pendzi$preview(GuiGraphics g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (hoveredSlot != null) Extras.shulker(g, hoveredSlot.getItem());
+        if (hoveredSlot != null) Extras.shulker(g, hoveredSlot.getItem(), mouseX, mouseY);
     }
 }

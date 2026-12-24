@@ -56,6 +56,8 @@ public class Config {
     public boolean hpWarning = true, shulkerPreview = true, tntTimer = true, chatCopy = true, chatFilter = true;
     public int hpHearts = 4;
     public String cape = "";
+    public boolean smoothZoom = true, menuSounds = true, menuDim = true, capeShine = true, capeElytra = true, shulkerAtCursor = true;
+    public int hudOpacity = 60;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;

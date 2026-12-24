@@ -131,9 +131,10 @@ public class Hud {
 
     private static void box(GuiGraphics g, int w, int h) {
         if (!PendziClient.config.background || current != null && !current.bg) return;
-        g.fill(-4, -3, w + 4, h + 3, 0xA0101218);
-        g.fill(-3, -4, w + 3, -3, 0xA0101218);
-        g.fill(-3, h + 3, w + 3, h + 4, 0xA0101218);
+        int back = PendziClient.config.hudOpacity * 255 / 100 << 24 | 0x101218;
+        g.fill(-4, -3, w + 4, h + 3, back);
+        g.fill(-3, -4, w + 3, -3, back);
+        g.fill(-3, h + 3, w + 3, h + 4, back);
         g.fill(-4, -3, -2, h + 3, accent());
     }
 

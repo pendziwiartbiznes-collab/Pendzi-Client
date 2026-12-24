@@ -71,19 +71,33 @@ public class Extras {
         }
     }
 
-    public static void shulker(GuiGraphics g, ItemStack stack) {
+    public static void shulker(GuiGraphics g, ItemStack stack, int mouseX, int mouseY) {
         if (!PendziClient.config.shulkerPreview) return;
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
         if (contents == null || !stack.getItem().getDescriptionId().contains("shulker_box")) return;
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         contents.copyInto(items);
+        int used = 0;
+        for (ItemStack item : items) if (!item.isEmpty()) used++;
         var font = Minecraft.getInstance().font;
-        int x = (g.guiWidth() - 170) / 2, y = 4;
+        int w = 170, h = 74;
+        int x = (g.guiWidth() - w) / 2, y = 4;
+        if (PendziClient.config.shulkerAtCursor) {
+            // po lewej od kursora, bo opis przedmiotu jest po prawej
+            x = mouseX - w - 8;
+            if (x < 4) x = Math.min(g.guiWidth() - w - 4, mouseX + 8);
+            y = Math.clamp(mouseY - h / 2, 4, Math.max(4, g.guiHeight() - h - 4));
+        }
         g.nextStratum();
-        g.fill(x - 1, y - 1, x + 171, y + 59, 0xFF8B5CF6);
-        g.fill(x, y, x + 170, y + 58, 0xF808080A);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF8B5CF6);
+        g.fill(x, y, x + w, y + h, 0xFA0B0B0E);
+        g.fill(x, y, x + w, y + 15, 0xFF17171C);
+        g.drawString(font, font.plainSubstrByWidth(stack.getHoverName().getString(), 125), x + 5, y + 4, 0xFFFFFFFF, false);
+        String count = used + "/27";
+        g.drawString(font, count, x + w - 5 - font.width(count), y + 4, 0xFF8B5CF6, false);
         for (int i = 0; i < 27; i++) {
-            int sx = x + 4 + i % 9 * 18, sy = y + 3 + i / 9 * 18;
+            int sx = x + 4 + i % 9 * 18, sy = y + 18 + i / 9 * 18;
+            g.fill(sx - 1, sy - 1, sx + 16, sy + 16, items.get(i).isEmpty() ? 0xFF15151A : 0xFF24242C);
             g.renderItem(items.get(i), sx, sy);
             g.renderItemDecorations(font, items.get(i), sx, sy);
         }
