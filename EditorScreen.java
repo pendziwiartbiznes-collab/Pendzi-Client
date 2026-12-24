@@ -3,6 +3,8 @@ package pl.pendzi.client;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
@@ -318,7 +320,7 @@ public class EditorScreen extends Screen {
         return null;
     }
 
-    private int colW() { return Math.min(150, (mainW() - 24) / 2); }
+    private int colW() { return Math.min(128, (mainW() - 24) / 2); }
     private int gridX() { return left() + w() - 132; }
     private int gridY() { return top() + 72; }
     private boolean painting() { return "Celownik".equals(open) && PendziClient.config.crossStyle == 4; }
@@ -496,16 +498,84 @@ public class EditorScreen extends Screen {
                 int px = gridX() + i % 15 * 8, py = gridY() + i / 15 * 8, p = c.paint.charAt(i) - '0';
                 g.fill(px, py, px + 7, py + 7, p > 0 ? Crosshair.COLORS[(p - 1) % 6] : i == 112 ? 0xFF4A5066 : BUTTON);
             }
-        } else if ("Celownik".equals(open)) Crosshair.draw(g, mainX() + mainW() / 2, y + h() - 42);
-        else if (open.startsWith("Peleryna") && minecraft.player != null && c.cape.length() > 0) {
-            // podgląd tyłu peleryny
+        } else drawPreview(g);
+    }
+
+    private int[] previewSize = {60, 12};
+
+    /** Okienko po prawej: tak element będzie wyglądał w grze. */
+    private void drawPreview(GuiGraphics g) {
+        Config c = PendziClient.config;
+        Config.El e = element(open);
+        boolean crosshair = "Celownik".equals(open), cape = open.startsWith("Peleryna");
+        boolean shulker = "Podgląd shulkera".equals(open), lowHp = "Niskie HP".equals(open);
+        if (e == null && !crosshair && !cape && !shulker && !lowHp) return;
+        int x = mainX() + 14 + colW() * 2 + 4, y = top() + 72;
+        int w = left() + w() - 8 - x, h = h() - 72 - 28;
+        if (w < 60) return;
+        box(g, x, y, w, h, 0xFF26262E);
+        box(g, x + 1, y + 1, w - 2, h - 2, 0xFF17171D);
+        g.drawString(font, "Podgląd", x + 6, y + 5, GREY, false);
+        int cx = x + w / 2, cy = y + h / 2 + 6;
+        g.enableScissor(x + 1, y + 16, x + w - 1, y + h - 1);
+        if (crosshair) {
             g.pose().pushMatrix();
-            g.pose().translate(mainX() + mainW() - 80, y + 72);
-            g.pose().scale(6, 6);
-            g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("pendzi", "textures/cape/" + c.cape + ".png"),
-                    0, 0, 1f, 1f, 10, 16, 64, 32);
+            g.pose().translate(cx, cy);
+            g.pose().scale(2, 2);
+            Crosshair.draw(g, 0, 0);
             g.pose().popMatrix();
+        } else if (minecraft.player == null) {
+            g.drawCenteredString(font, "Wejdź do świata", cx, cy, GREY);
+        } else if (cape) {
+            if (!c.cape.isEmpty()) {
+                g.pose().pushMatrix();
+                g.pose().translate(cx - 25, cy - 40);
+                g.pose().scale(5, 5);
+                g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("pendzi", "textures/cape/" + c.cape + ".png"),
+                        0, 0, 1f, 1f, 10, 16, 64, 32);
+                g.pose().popMatrix();
+            } else g.drawCenteredString(font, "Włącz pelerynę", cx, cy, GREY);
+        } else if (lowHp) {
+            for (int i = 0; i < 10; i++) {
+                int color = (10 - i) * 22 << 24 | 0xFF2020;
+                g.fill(x + 1 + i, y + 16 + i, x + w - 1 - i, y + 17 + i, color);
+                g.fill(x + 1 + i, y + h - 2 - i, x + w - 1 - i, y + h - 1 - i, color);
+                g.fill(x + 1 + i, y + 17 + i, x + 2 + i, y + h - 2 - i, color);
+                g.fill(x + w - 2 - i, y + 17 + i, x + w - 1 - i, y + h - 2 - i, color);
+            }
+            g.drawCenteredString(font, "od " + c.hpHearts + " serc", cx, cy - 4, WHITE);
+        } else if (shulker) {
+            var items = List.of(new ItemStack(Items.DIAMOND, 64), new ItemStack(Items.GOLDEN_APPLE, 12),
+                    new ItemStack(Items.ENDER_PEARL, 16), new ItemStack(Items.TOTEM_OF_UNDYING));
+            ItemStack sample = new ItemStack(Items.SHULKER_BOX);
+            sample.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(items));
+            g.pose().pushMatrix();
+            float scale = Math.min(1f, (w - 8) / 172f);
+            g.pose().translate(cx, cy);
+            g.pose().scale(scale, scale);
+            g.pose().translate(-g.guiWidth() / 2f, -41);
+            boolean cursor = c.shulkerAtCursor;
+            c.shulkerAtCursor = false;
+            Extras.shulker(g, sample, 0, 0);
+            c.shulkerAtCursor = cursor;
+            g.pose().popMatrix();
+        } else {
+            // rysujemy prawdziwy element HUD w okienku, a potem przywracamy jego miejsce
+            Hud.Part part = null;
+            for (Hud.Part p : Hud.parts())
+                if (p.el() == e) part = p;
+            int oldX = e.x, oldY = e.y;
+            float oldScale = e.scale;
+            e.scale = Math.min(oldScale, Math.min((w - 14f) / Math.max(1, previewSize[0]),
+                    (h - 30f) / Math.max(1, previewSize[1])));
+            e.x = Math.round(cx - previewSize[0] * e.scale / 2);
+            e.y = Math.round(cy - previewSize[1] * e.scale / 2);
+            previewSize = Hud.draw(g, part);
+            e.x = oldX;
+            e.y = oldY;
+            e.scale = oldScale;
         }
+        g.disableScissor();
     }
 
     private Config.El at(double mx, double my) {

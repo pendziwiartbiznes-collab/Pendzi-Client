@@ -11,12 +11,12 @@ import net.minecraft.client.Camera;
 
 @Mixin(Camera.class)
 public class CameraMixin {
-    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0), index = 0, require = 0)
+    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"), index = 0, require = 0)
     private float pendzi$yaw(float yaw) {
         return PendziClient.looking ? PendziClient.lookYaw : yaw;
     }
 
-    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0), index = 1, require = 0)
+    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"), index = 1, require = 0)
     private float pendzi$pitch(float pitch) {
         return PendziClient.looking ? PendziClient.lookPitch : pitch;
     }

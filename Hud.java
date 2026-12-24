@@ -272,6 +272,11 @@ public class Hud {
         int i = 0;
         for (EquipmentSlot slot : SLOTS) {
             ItemStack stack = mc.player.getItemBySlot(slot);
+            if (mc.screen instanceof EditorScreen && stack.isEmpty())
+                stack = new ItemStack(slot == EquipmentSlot.HEAD ? Items.DIAMOND_HELMET
+                        : slot == EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE
+                        : slot == EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS
+                        : slot == EquipmentSlot.FEET ? Items.DIAMOND_BOOTS : Items.DIAMOND_SWORD);
             int x = c.vertical ? 0 : i * 50, y = c.vertical ? i * 18 : 0;
             i++;
             if (stack.isEmpty() || !stack.isDamageableItem()) continue;
