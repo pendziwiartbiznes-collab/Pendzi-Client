@@ -44,7 +44,7 @@ public class MenuScreen extends Screen {
             entries.add(new Entry("Jeden gracz", Items.GRASS_BLOCK, () -> minecraft.setScreen(new SelectWorldScreen(this))));
             entries.add(new Entry("Multiplayer", Items.COMPASS, () -> minecraft.setScreen(new JoinMultiplayerScreen(this))));
         }
-        entries.add(new Entry("Mody Pendzi", Items.AMETHYST_SHARD, () -> minecraft.setScreen(new EditorScreen())));
+        entries.add(new Entry("Mody Pendzi", Items.AMETHYST_SHARD, () -> minecraft.setScreen(new EditorScreen(this))));
         entries.add(new Entry("Opcje", Items.COMPARATOR, () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
         entries.add(new Entry("Menu Minecrafta", Items.BOOK, () -> {
             vanilla = pause ? new PauseScreen(true) : new TitleScreen();

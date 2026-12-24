@@ -9,6 +9,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import pl.pendzi.client.mixin.OptionAccessor;
 import net.minecraft.client.Minecraft;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -30,6 +33,15 @@ public class PendziClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         config = Config.load();
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            boolean title = screen.getClass() == TitleScreen.class;
+            if (!title && !(screen instanceof PauseScreen pause && pause.showsPauseMenu())) return;
+            Screens.getButtons(screen).add(Button.builder(Component.literal("Menu Pendzi"), b -> {
+                config.customMenu = true;
+                MenuScreen.vanilla = null;
+                client.setScreen(new MenuScreen(!title));
+            }).bounds(4, 4, 90, 20).build());
+        });
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("pendzi", "main"));
         menu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.menu",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));

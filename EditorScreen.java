@@ -21,7 +21,7 @@ public class EditorScreen extends Screen {
     private record Setting(String label, String value, Runnable next) {}
 
     private static final Identifier LOGO = Identifier.fromNamespaceAndPath("pendzi", "textures/logo.png");
-    private static final String[] TABS = {"Wszystko", "HUD", "PvP", "Widok"};
+    private static final String[] TABS = {"Wszystko", "HUD", "PvP", "Widok", "Kosmetyki"};
     private static final int BG = 0xFA08080A, CARD = 0xFF131316, BUTTON = 0xFF1C1C21, HOVER = 0xFF27272E,
             ON = 0xFF8B5CF6, WHITE = 0xFFFFFFFF, GREY = 0xFF85858F;
 
@@ -34,7 +34,21 @@ public class EditorScreen extends Screen {
     private Config.El dragged;
     private double offX, offY;
 
-    public EditorScreen() { super(Component.literal("Pendzi Client")); }
+    private final Screen parent;
+
+    public EditorScreen() { this(null); }
+
+    public EditorScreen(Screen parent) {
+        super(Component.literal("Pendzi Client"));
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        if (editing) editing = false;
+        else if (open != null) open = null;
+        else minecraft.setScreen(parent);
+    }
 
     private int w() { return Math.min(480, width - 16); }
     private int h() { return Math.min(290, height - 16); }
@@ -95,6 +109,8 @@ public class EditorScreen extends Screen {
         mods.add(new Mod("Licznik TNT", "PvP", Items.TNT, () -> c.tntTimer, () -> c.tntTimer = !c.tntTimer, null));
         mods.add(new Mod("Kopiowanie czatu", "HUD", Items.WRITABLE_BOOK, () -> c.chatCopy, () -> c.chatCopy = !c.chatCopy, null));
         mods.add(new Mod("Filtr powtórek", "HUD", Items.HOPPER, () -> c.chatFilter, () -> c.chatFilter = !c.chatFilter, null));
+        cape("Peleryna Arcane", "arcane", Items.ENCHANTED_BOOK);
+        cape("Peleryna Angel", "angel", Items.FEATHER);
         mods.add(new Mod("Nasze menu", "Widok", Items.ITEM_FRAME, () -> c.customMenu, () -> c.customMenu = !c.customMenu, null));
         mods.add(new Mod("Święta", "Widok", Items.SNOWBALL, () -> c.christmas, () -> c.christmas = !c.christmas, null));
         mods.add(new Mod("Auto sprint", "PvP", Items.LEATHER_BOOTS, () -> c.sprint, () -> {
@@ -106,6 +122,11 @@ public class EditorScreen extends Screen {
             if (!c.sneak) minecraft.options.keyShift.setDown(false);
         }, null));
         mods.add(new Mod("Alarm 10%", "PvP", Items.BELL, () -> c.warning, () -> c.warning = !c.warning, null));
+    }
+
+    private void cape(String name, String id, Item icon) {
+        Config c = PendziClient.config;
+        mods.add(new Mod(name, "Kosmetyki", icon, () -> c.cape.equals(id), () -> c.cape = c.cape.equals(id) ? "" : id, null));
     }
 
     private void toggleFullbright() {
@@ -155,6 +176,8 @@ public class EditorScreen extends Screen {
             Map.entry("Licznik TNT", "Czas do wybuchu nad odpalonym TNT."),
             Map.entry("Kopiowanie czatu", "Przycisk [kopiuj] przy komunikatach. J kopiuje ostatnią wiadomość."),
             Map.entry("Filtr powtórek", "Ukrywa identyczne wiadomości przez 5 sekund."),
+            Map.entry("Peleryna Arcane", "Widoczna tylko u Ciebie. Zobaczysz ją pod F5."),
+            Map.entry("Peleryna Angel", "Widoczna tylko u Ciebie. Zobaczysz ją pod F5."),
             Map.entry("FPS", "Liczba klatek na sekundę."),
             Map.entry("Ping", "Opóźnienie do serwera w milisekundach."),
             Map.entry("CPS", "Kliknięcia lewym przyciskiem na sekundę."),
@@ -371,7 +394,8 @@ public class EditorScreen extends Screen {
         g.pose().popMatrix();
         button(g, "Ustawienia", x + w() - 152, y + 10, 68, "global".equals(open),
                 in(mouseX, mouseY, x + w() - 152, y + 10, 68, 16));
-        button(g, "Edytuj HUD", x + w() - 80, y + 10, 72, false, in(mouseX, mouseY, x + w() - 80, y + 10, 72, 16));
+        button(g, "Wróć", x + w() - 58, y + 35, 50, false, in(mouseX, mouseY, x + w() - 58, y + 35, 50, 16));
+        if (minecraft.player != null) button(g, "Edytuj HUD", x + w() - 80, y + 10, 72, false, in(mouseX, mouseY, x + w() - 80, y + 10, 72, 16));
         for (int i = 0; i < TABS.length; i++)
             button(g, TABS[i], x + 8 + i * 62, y + 35, 58, i == tab, in(mouseX, mouseY, x + 8 + i * 62, y + 35, 58, 16));
 
@@ -451,7 +475,11 @@ public class EditorScreen extends Screen {
             open = "global";
             return true;
         }
-        if (in(mx, my, x + w() - 80, y + 10, 72, 16)) {
+        if (in(mx, my, x + w() - 58, y + 35, 50, 16)) {
+            onClose();
+            return true;
+        }
+        if (minecraft.player != null && in(mx, my, x + w() - 80, y + 10, 72, 16)) {
             editing = true;
             open = null;
             return true;

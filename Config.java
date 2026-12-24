@@ -55,6 +55,7 @@ public class Config {
             hideScoreboard = false, hideBossBar = false;
     public boolean hpWarning = true, shulkerPreview = true, tntTimer = true, chatCopy = true, chatFilter = true;
     public int hpHearts = 4;
+    public String cape = "";
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
