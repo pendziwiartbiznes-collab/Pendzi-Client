@@ -52,7 +52,7 @@ public class MenuScreen extends Screen {
         }));
         if (pause) {
             entries.add(new Entry(minecraft.isLocalServer() ? "Zapisz i wyjdź" : "Rozłącz", Items.OAK_DOOR,
-                    () -> PauseScreen.disconnectFromWorld(minecraft, ClientLevel.DEFAULT_QUIT_MESSAGE)));
+                    () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE)));
         } else {
             entries.add(new Entry("Wyjdź z gry", Items.OAK_DOOR, () -> minecraft.stop()));
         }
