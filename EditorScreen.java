@@ -118,6 +118,11 @@ public class EditorScreen extends Screen {
         mods.add(new Mod("Licznik TNT", "PvP", Items.TNT, () -> c.tntTimer, () -> c.tntTimer = !c.tntTimer, null));
         mods.add(new Mod("Kopiowanie czatu", "HUD", Items.WRITABLE_BOOK, () -> c.chatCopy, () -> c.chatCopy = !c.chatCopy, null));
         mods.add(new Mod("Filtr powtórek", "HUD", Items.HOPPER, () -> c.chatFilter, () -> c.chatFilter = !c.chatFilter, null));
+        cape("Peleryna Pendzi", "pendzi", Items.AMETHYST_SHARD);
+        cape("Peleryna Noc", "noc", Items.NETHER_STAR);
+        mods.add(new Mod("Aureola", "Kosmetyki", Items.GLOWSTONE_DUST, () -> c.halo, () -> c.halo = !c.halo, null));
+        mods.add(new Mod("Skrzydła", "Kosmetyki", Items.ELYTRA, () -> c.wings, () -> c.wings = !c.wings, null));
+        mods.add(new Mod("Aura", "Kosmetyki", Items.DRAGON_BREATH, () -> c.aura, () -> c.aura = !c.aura, null));
         cape("Peleryna Arcane", "arcane", Items.ENCHANTED_BOOK);
         cape("Peleryna Angel", "angel", Items.FEATHER);
         mods.add(new Mod("Nasze menu", "Widok", Items.ITEM_FRAME, () -> c.customMenu, () -> c.customMenu = !c.customMenu, null));
@@ -145,6 +150,20 @@ public class EditorScreen extends Screen {
             double now = minecraft.options.gamma().get();
             if (now <= 1.0) c.oldGamma = now;
         } else PendziClient.setGamma(minecraft, c.oldGamma);
+    }
+
+    private void resetOne(Config.El element) {
+        Config old = PendziClient.config;
+        List<Hud.Part> mine = Hud.parts();
+        PendziClient.config = new Config();
+        List<Hud.Part> fresh = Hud.parts();
+        PendziClient.config = old;
+        for (int i = 0; i < mine.size(); i++)
+            if (mine.get(i).el() == element) {
+                element.x = fresh.get(i).el().x;
+                element.y = fresh.get(i).el().y;
+                element.scale = 1f;
+            }
     }
 
     private void resetLayout() {
@@ -181,12 +200,18 @@ public class EditorScreen extends Screen {
             Map.entry("Ukryj tablicę", "Chowa tablicę wyników z boku."),
             Map.entry("Ukryj bossbar", "Chowa pasek bossa."),
             Map.entry("Niskie HP", "Czerwone krawędzie, gdy masz mało życia."),
-            Map.entry("Podgląd shulkera", "Zawartość shulkera po najechaniu w ekwipunku."),
+            Map.entry("Podgląd shulkera", net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("shulkerboxtooltip")
+                    ? "Wyłączony, bo działa mod Shulker Box Tooltip." : "Zawartość shulkera po najechaniu w ekwipunku."),
             Map.entry("Licznik TNT", "Czas do wybuchu nad odpalonym TNT."),
             Map.entry("Kopiowanie czatu", "Przycisk [kopiuj] przy komunikatach. J kopiuje ostatnią wiadomość."),
             Map.entry("Filtr powtórek", "Ukrywa identyczne wiadomości przez 5 sekund."),
             Map.entry("Peleryna Arcane", "Widoczna tylko u Ciebie. Zobaczysz ją pod F5."),
             Map.entry("Peleryna Angel", "Widoczna tylko u Ciebie. Zobaczysz ją pod F5."),
+            Map.entry("Peleryna Pendzi", "Fioletowa peleryna z literą P."),
+            Map.entry("Peleryna Noc", "Gwiaździste niebo na plecach."),
+            Map.entry("Aureola", "Pierścień z cząsteczek nad głową. Widać pod F5."),
+            Map.entry("Skrzydła", "Machające skrzydła z cząsteczek. Widać pod F5."),
+            Map.entry("Aura", "Cząsteczka krążąca wokół postaci. Widać pod F5."),
             Map.entry("FPS", "Liczba klatek na sekundę."),
             Map.entry("Ping", "Opóźnienie do serwera w milisekundach."),
             Map.entry("CPS", "Kliknięcia lewym przyciskiem na sekundę."),
@@ -239,6 +264,13 @@ public class EditorScreen extends Screen {
             list.add(new Setting("Rozmiar", Math.round(e.scale * 100) + "%",
                     () -> e.scale = e.scale >= 1.95f ? 0.5f : e.scale + 0.25f));
             list.add(new Setting("Tło", yes(e.bg), () -> e.bg = !e.bg));
+            list.add(new Setting("Kolor tekstu", Hud.TEXT_NAMES[Math.max(0, e.color) % 7], () -> e.color = (Math.max(0, e.color) + 1) % 7));
+            list.add(new Setting("Kolor podpisu", e.labelColor < 0 ? "fiolet" : Hud.TEXT_NAMES[e.labelColor % 7],
+                    () -> e.labelColor = e.labelColor >= 6 ? -1 : e.labelColor + 1));
+            list.add(new Setting("Kolor tła", Hud.BACK_NAMES[e.back % 5], () -> e.back = (e.back + 1) % 5));
+            list.add(new Setting("Cień", yes(e.shadow), () -> e.shadow = !e.shadow));
+            list.add(new Setting("Ramka", yes(e.frame), () -> e.frame = !e.frame));
+            list.add(new Setting("Pozycja", "resetuj", () -> resetOne(e)));
         }
         switch (open) {
             case "Status zbroi" -> {
@@ -265,7 +297,7 @@ public class EditorScreen extends Screen {
                 list.add(new Setting("Kolor moba", Crosshair.NAMES[c.mobColor % 6], () -> c.mobColor = (c.mobColor + 1) % 6));
             }
             case "FPS", "Ping", "CPS", "Prędkość", "Kierunek", "Serwer", "Głód", "Zasięg", "Pamięć RAM", "Czas gry" ->
-                    list.add(new Setting("Podpis", yes(c.labels), () -> c.labels = !c.labels));
+                    list.add(new Setting("Podpis", yes(e.label), () -> e.label = !e.label));
             case "Zegar" -> list.add(new Setting("Sekundy", yes(c.seconds), () -> c.seconds = !c.seconds));
             case "Koordynaty" -> list.add(new Setting("Kierunek", yes(c.showDirection), () -> c.showDirection = !c.showDirection));
             case "Śmierć" -> list.add(new Setting("Odległość", yes(c.deathDistance), () -> c.deathDistance = !c.deathDistance));
@@ -285,9 +317,11 @@ public class EditorScreen extends Screen {
                     c.time == 1000 ? "rano" : c.time == 6000 ? "południe" : c.time == 12500 ? "zachód" : "noc",
                     () -> c.time = c.time == 1000 ? 6000 : c.time == 6000 ? 12500 : c.time == 12500 ? 18000 : 1000));
             case "Niskie HP" -> list.add(new Setting("Próg serc", "" + c.hpHearts, () -> c.hpHearts = c.hpHearts % 7 + 1));
+            case "Aureola", "Skrzydła", "Aura" -> list.add(new Setting("Kolor",
+                    Cosmetics.PARTICLE_NAMES[c.particleColor % 5], () -> c.particleColor = (c.particleColor + 1) % 5));
             case "Podgląd shulkera" -> list.add(new Setting("Miejsce", c.shulkerAtCursor ? "przy myszy" : "u góry",
                     () -> c.shulkerAtCursor = !c.shulkerAtCursor));
-            case "Peleryna Arcane", "Peleryna Angel" -> {
+            case "Peleryna Pendzi", "Peleryna Noc", "Peleryna Arcane", "Peleryna Angel" -> {
                 list.add(new Setting("Połysk", yes(c.capeShine), () -> c.capeShine = !c.capeShine));
                 list.add(new Setting("Na elytrze", yes(c.capeElytra), () -> c.capeElytra = !c.capeElytra));
             }
@@ -387,6 +421,10 @@ public class EditorScreen extends Screen {
             }
         }
         if (editing) {
+            if (dragged != null) {
+                g.fill(width / 2, 0, width / 2 + 1, height, 0x508B5CF6);
+                g.fill(0, height / 2, width, height / 2 + 1, 0x508B5CF6);
+            }
             g.drawCenteredString(font, "Przeciągaj elementy, scroll = rozmiar", width / 2, height / 2 - 20, WHITE);
             button(g, "Wróć do menu", width / 2 - 55, height / 2, 110, true, false);
             g.nextStratum();
@@ -669,6 +707,14 @@ public class EditorScreen extends Screen {
         int step = PendziClient.config.snap ? 5 : 1;
         dragged.x = Math.clamp((int) (event.x() - offX) / step * step, 0, width - 10);
         dragged.y = Math.clamp((int) (event.y() - offY) / step * step, 0, height - 10);
+        if (PendziClient.config.snap)
+            for (Hud.Part p : Hud.parts()) {
+                int[] size = sizes.get(p.name());
+                if (p.el() != dragged || size == null) continue;
+                int halfW = Math.round(size[0] * dragged.scale / 2), halfH = Math.round(size[1] * dragged.scale / 2);
+                if (Math.abs(dragged.x + halfW - width / 2) < 6) dragged.x = width / 2 - halfW;
+                if (Math.abs(dragged.y + halfH - height / 2) < 6) dragged.y = height / 2 - halfH;
+            }
         return true;
     }
 

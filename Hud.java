@@ -78,6 +78,13 @@ public class Hud {
             case "waypoints" -> waypoints(g);
             default -> text(g, line(p.name()));
         };
+        if (p.el().frame && size[0] > 0) {
+            int w = size[0], h = size[1];
+            g.fill(-5, -5, w + 5, -4, accent());
+            g.fill(-5, h + 4, w + 5, h + 5, accent());
+            g.fill(-5, -4, -4, h + 4, accent());
+            g.fill(w + 4, -4, w + 5, h + 4, accent());
+        }
         g.pose().popMatrix();
         return size;
     }
@@ -150,9 +157,24 @@ public class Hud {
         return 0xFF8B5CF6;
     }
 
+    public static final String[] BACK_NAMES = {"czarne", "fioletowe", "granatowe", "bordowe", "zielone"};
+    private static final int[] BACKS = {0x101218, 0x2A1650, 0x0C1C40, 0x3A0C1C, 0x0C2E1C};
+    public static final String[] TEXT_NAMES = {"biały", "fioletowy", "różowy", "błękitny", "zielony", "żółty", "czerwony"};
+    private static final int[] TEXT_COLORS = {0xFFFFFFFF, 0xFFB794F6, 0xFFFF7AC8, 0xFF6CC8FF, 0xFF6EE7A0, 0xFFFFD75E, 0xFFFF6B6B};
+
+    private static int textColor() {
+        int i = current == null || current.color < 0 ? 0 : current.color;
+        return TEXT_COLORS[i % TEXT_COLORS.length];
+    }
+
+    private static void str(GuiGraphics g, net.minecraft.client.gui.Font font, String s, int x, int y, int color) {
+        g.drawString(font, s, x, y, color, current == null || current.shadow);
+    }
+
     private static void box(GuiGraphics g, int w, int h) {
         if (!PendziClient.config.background || current != null && !current.bg) return;
-        int back = PendziClient.config.hudOpacity * 255 / 100 << 24 | 0x101218;
+        int back = PendziClient.config.hudOpacity * 255 / 100 << 24
+                | BACKS[current == null ? 0 : Math.floorMod(current.back, BACKS.length)];
         g.fill(-4, -3, w + 4, h + 3, back);
         g.fill(-3, -4, w + 3, -3, back);
         g.fill(-3, h + 3, w + 3, h + 4, back);
@@ -162,22 +184,24 @@ public class Hud {
     private static int[] text(GuiGraphics g, String s) {
         var font = Minecraft.getInstance().font;
         int w = font.width(s);
-        if (!PendziClient.config.labels && s.contains(": ")) {
+        if (current != null && !current.label && s.contains(": ")) {
             s = s.substring(s.indexOf(": ") + 2);
             w = font.width(s);
         }
         box(g, w, 9);
         int split = s.indexOf(": ") + 1;
         String label = s.substring(0, split);
-        g.drawString(font, label, 0, 0, accent());
-        g.drawString(font, s.substring(split), font.width(label), 0, 0xFFFFFFFF);
+        str(g, font, label, 0, 0, current != null && current.labelColor >= 0
+                ? TEXT_COLORS[current.labelColor % TEXT_COLORS.length] : accent());
+        str(g, font, s.substring(split), font.width(label), 0, valueColor != 0 ? valueColor : textColor());
+        valueColor = 0;
         return new int[]{w, 9};
     }
 
     private static void key(GuiGraphics g, String label, int x, int y, int w, boolean down) {
         var font = Minecraft.getInstance().font;
         g.fill(x, y, x + w, y + 18, down ? accent() : 0xA0101218);
-        g.drawString(font, label, x + (w - font.width(label)) / 2, y + 5, down ? 0xFF101218 : 0xFFFFFFFF, false);
+        g.drawString(font, label, x + (w - font.width(label)) / 2, y + 5, down ? 0xFF101218 : textColor(), false);
     }
 
     private static final Identifier WATERMARK = Identifier.fromNamespaceAndPath("pendzi", "textures/watermark.png");
@@ -207,7 +231,7 @@ public class Hud {
         for (String s : lines) width = Math.max(width, mc.font.width(s));
         if (lines.isEmpty()) return new int[]{0, 0};
         box(g, width, lines.size() * 11 - 2);
-        for (int i = 0; i < lines.size(); i++) g.drawString(mc.font, lines.get(i), 0, i * 11, 0xFFFFFFFF);
+        for (int i = 0; i < lines.size(); i++) str(g, mc.font, lines.get(i), 0, i * 11, textColor());
         return new int[]{width, lines.size() * 11 - 2};
     }
 
@@ -239,7 +263,7 @@ public class Hud {
                     && inv.getItem(i).getItem() instanceof net.minecraft.world.item.ArrowItem) n += inv.getItem(i).getCount();
         box(g, 36, 16);
         g.renderItem(new ItemStack(item), 0, 0);
-        g.drawString(Minecraft.getInstance().font, "x" + n, 19, 4, 0xFFFFFFFF);
+        str(g, Minecraft.getInstance().font, "x" + n, 19, 4, n == 0 ? 0xFFFF6B6B : textColor());
         return new int[]{36, 16};
     }
 
@@ -258,7 +282,7 @@ public class Hud {
         for (String s : lines) w = Math.max(w, mc.font.width(s));
         if (!lines.isEmpty()) box(g, w, lines.size() * 11 - 2);
         for (String s : lines) {
-            g.drawString(mc.font, s, 0, y, 0xFFFFFFFF);
+            str(g, mc.font, s, 0, y, textColor());
             y += 11;
         }
         return new int[]{w, Math.max(0, y - 2)};
@@ -282,11 +306,11 @@ public class Hud {
             if (stack.isEmpty() || !stack.isDamageableItem()) continue;
             int max = stack.getMaxDamage(), left = max - stack.getDamageValue();
             float part = (float) left / max;
-            int color = !c.colors ? 0xFFFFFFFF : part > 0.5f ? 0xFF7CFC6A : part > 0.2f ? 0xFFFFE14D : 0xFFFF4D4D;
+            int color = !c.colors ? textColor() : part > 0.5f ? 0xFF7CFC6A : part > 0.2f ? 0xFFFFE14D : 0xFFFF4D4D;
             g.renderItem(stack, x, y);
             g.fill(x + 19, y + 13, x + 45, y + 15, 0xFF3A3D45);
             g.fill(x + 19, y + 13, x + 19 + Math.round(26 * part), y + 15, color);
-            g.drawString(mc.font, c.percent ? Math.round(part * 100) + "%" : String.valueOf(left), x + 19, y + 3, color);
+            str(g, mc.font, c.percent ? Math.round(part * 100) + "%" : String.valueOf(left), x + 19, y + 3, color);
         }
         return new int[]{w, h};
     }

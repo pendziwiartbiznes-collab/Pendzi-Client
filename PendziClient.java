@@ -95,6 +95,7 @@ public class PendziClient implements ClientModInitializer {
             }
             Extras.tnt(mc);
             Cosmetics.tick();
+            Cosmetics.particles(mc);
             while (copy.consumeClick()) Extras.copyLast(mc);
             updateLook(mc);
             while (waypoint.consumeClick()) addWaypoint(mc);

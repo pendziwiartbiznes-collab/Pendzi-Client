@@ -72,7 +72,8 @@ public class Extras {
     }
 
     public static void shulker(GuiGraphics g, ItemStack stack, int mouseX, int mouseY) {
-        if (!PendziClient.config.shulkerPreview) return;
+        if (!PendziClient.config.shulkerPreview
+                || net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("shulkerboxtooltip")) return;
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
         if (contents == null || !stack.getItem().getDescriptionId().contains("shulker_box")) return;
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);

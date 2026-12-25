@@ -11,7 +11,8 @@ public class Config {
         public int x, y;
         public float scale = 1f;
         public int color = -1;
-        public boolean bg = true;
+        public int labelColor = -1, back = 0;
+        public boolean bg = true, shadow = true, label = true, frame = false;
         El() {}
         El(int x, int y) { this.x = x; this.y = y; }
     }
@@ -58,6 +59,9 @@ public class Config {
     public String cape = "";
     public boolean smoothZoom = true, menuSounds = true, menuDim = true, capeShine = true, capeElytra = true, shulkerAtCursor = true;
     public int hudOpacity = 60;
+    public String skin = "";
+    public boolean skinSlim = false, halo = false, wings = false, aura = false;
+    public int particleColor = 0;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
