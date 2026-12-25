@@ -61,13 +61,21 @@ public class Extras {
         }
     }
 
+    private static final java.util.Set<PrimedTnt> named = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     static void tnt(Minecraft mc) {
         if (mc.level == null) return;
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof PrimedTnt tnt)) continue;
             boolean on = PendziClient.config.tntTimer;
-            if (on) tnt.setCustomName(Component.literal(String.format("%.1f s", tnt.getFuse() / 20.0)));
-            tnt.setCustomNameVisible(on);
+            if (on && (!tnt.hasCustomName() || named.contains(tnt))) {
+                named.add(tnt);
+                tnt.setCustomName(Component.literal(String.format("%.1f s", tnt.getFuse() / 20.0)));
+                tnt.setCustomNameVisible(true);
+            } else if (!on && named.remove(tnt)) {
+                tnt.setCustomName(null);
+                tnt.setCustomNameVisible(false);
+            }
         }
     }
 

@@ -173,6 +173,8 @@ public class MenuScreen extends Screen {
         if (!pause)
             g.drawCenteredString(font, "Right Shift w grze otwiera mody", width / 2, height - 12, 0xFF6B6B75);
 
+        g.drawString(font, "Pendzi Client 4.4", 8, height - 12, 0xFFB794F6, false);
+
         for (Btn b : buttons) {
             boolean over = mouseX >= b.x && mouseX < b.x + b.w && mouseY >= b.y && mouseY < b.y + b.h;
             b.hover += ((over ? 1 : 0) - b.hover) * 0.2f;

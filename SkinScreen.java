@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.loader.api.FabricLoader;
+import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +20,8 @@ public class SkinScreen extends Screen {
     static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("pendzi-skins");
     private final Screen parent;
     private final List<String> files = new ArrayList<>();
-    private String message = "Przeciągnij plik PNG (64x64) na to okno";
+    private int perPage() { return Math.clamp((height - 150) / 21, 1, 6); }
+    private String message = "Kliknij Wgraj z pliku (PNG 64x64)";
     private int page;
 
     public SkinScreen(Screen parent) {
@@ -41,7 +43,7 @@ public class SkinScreen extends Screen {
         } catch (Exception e) {
             message = "Nie mogę odczytać folderu ze skinami";
         }
-        page = Math.min(page, Math.max(0, files.size() - 1) / 6);
+        page = Math.min(page, Math.max(0, files.size() - 1) / perPage());
     }
 
     @Override
@@ -63,6 +65,11 @@ public class SkinScreen extends Screen {
             }
         }
         refresh();
+    }
+
+    private void pickFile() {
+        String chosen = TinyFileDialogs.tinyfd_openFileDialog("Wybierz skin PNG 64x64", "", null, null, false);
+        if (chosen != null) onFilesDrop(List.of(Path.of(chosen)));
     }
 
     private void use(String name) {
@@ -95,11 +102,12 @@ public class SkinScreen extends Screen {
         int x = left();
         g.drawString(font, "Twój skin", x, 24, 0xFF8B5CF6, false);
         g.drawString(font, message, x, 38, 0xFFA0A0AA, false);
-        for (int i = 0; i < 6 && page * 6 + i < files.size(); i++) {
-            String name = files.get(page * 6 + i);
+        for (int i = 0; i < perPage() && page * perPage() + i < files.size(); i++) {
+            String name = files.get(page * perPage() + i);
             button(g, name, x, 54 + i * 21, 180, name.equals(c.skin), mouseX, mouseY);
         }
-        if (files.size() > 6) button(g, "Następna strona", x, 182, 180, false, mouseX, mouseY);
+        if (files.size() > perPage()) button(g, "Następna strona", x, 54 + perPage() * 21, 180, false, mouseX, mouseY);
+        button(g, "+ Wgraj z pliku", x, height - 68, 180, true, mouseX, mouseY);
         button(g, c.skinSlim ? "Ręce: cienkie" : "Ręce: zwykłe", x, height - 46, 88, false, mouseX, mouseY);
         button(g, "Zdejmij", x + 92, height - 46, 88, false, mouseX, mouseY);
         button(g, "Wróć", x, height - 24, 180, false, mouseX, mouseY);
@@ -132,12 +140,13 @@ public class SkinScreen extends Screen {
         int x = left();
         Config c = PendziClient.config;
         if (mx >= x && mx < x + 180) {
-            for (int i = 0; i < 6 && page * 6 + i < files.size(); i++)
+            for (int i = 0; i < perPage() && page * perPage() + i < files.size(); i++)
                 if (my >= 54 + i * 21 && my < 72 + i * 21) {
-                    use(files.get(page * 6 + i));
+                    use(files.get(page * perPage() + i));
                     return true;
                 }
-            if (files.size() > 6 && my >= 182 && my < 200) page = (page + 1) % ((files.size() + 5) / 6);
+            if (files.size() > perPage() && my >= 54 + perPage() * 21 && my < 72 + perPage() * 21) page = (page + 1) % ((files.size() + perPage() - 1) / perPage());
+            if (my >= height - 68 && my < height - 50) pickFile();
             if (my >= height - 46 && my < height - 28) {
                 if (mx < x + 90) {
                     c.skinSlim = !c.skinSlim;

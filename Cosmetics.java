@@ -82,9 +82,15 @@ public class Cosmetics {
     private static final Map<String, ClientAsset.ResourceTexture> skins = new HashMap<>();
     private static int skinNumber, ticks;
 
-    static void forgetSkin(String name) { skins.remove(name); }
+    private static final java.util.Set<String> broken = new java.util.HashSet<>();
+
+    static void forgetSkin(String name) {
+        skins.remove(name);
+        broken.remove(name);
+    }
 
     private static ClientAsset.ResourceTexture loadSkin(String name) {
+        if (broken.contains(name)) return null;
         var asset = new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("pendzi", "skin/local_" + skinNumber++));
         try (var in = java.nio.file.Files.newInputStream(SkinScreen.DIR.resolve(name))) {
             NativeImage image = NativeImage.read(in);
@@ -92,6 +98,7 @@ public class Cosmetics {
                     .register(asset.texturePath(), new DynamicTexture(() -> "pendzi_skin", image));
             return asset;
         } catch (Exception e) {
+            broken.add(name);
             return null;
         }
     }

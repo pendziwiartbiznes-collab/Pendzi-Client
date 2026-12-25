@@ -62,6 +62,7 @@ public class Config {
     public String skin = "";
     public boolean skinSlim = false, halo = false, wings = false, aura = false;
     public int particleColor = 0;
+    public int version = 0;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
@@ -77,7 +78,12 @@ public class Config {
     static Config load() {
         try {
             Config c = new GsonBuilder().create().fromJson(Files.readString(FILE), Config.class);
-            return c != null ? c : new Config();
+            if (c == null) return new Config();
+            if (c.version < 43) {
+                c.version = 43;
+                c.customMenu = true;
+            }
+            return c;
         } catch (Exception e) {
             return new Config();
         }

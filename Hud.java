@@ -219,7 +219,10 @@ public class Hud {
         var lines = new java.util.ArrayList<String>();
         String world = PendziClient.world(mc);
         String arrows = "↑↗→↘↓↙←↖";
-        for (var w : PendziClient.config.points) {
+        var points = new java.util.ArrayList<>(PendziClient.config.points);
+        points.sort(java.util.Comparator.comparingDouble((Config.Waypoint w) -> mc.player.distanceToSqr(w.x + 0.5, w.y, w.z + 0.5)));
+        for (var w : points) {
+            if (lines.size() >= 6) break;
             if (!w.world.equals(world)) continue;
             double dx = w.x + 0.5 - mc.player.getX(), dz = w.z + 0.5 - mc.player.getZ();
             double angle = Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYRot();

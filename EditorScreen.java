@@ -35,6 +35,7 @@ public class EditorScreen extends Screen {
     private int tab, scroll;
     private String open;
     private int brush = 1;
+    private boolean scrolling;
     private Config.El dragged;
     private double offX, offY;
 
@@ -255,7 +256,7 @@ public class EditorScreen extends Screen {
             list.add(new Setting("Przyciąganie", yes(c.snap), () -> c.snap = !c.snap));
             list.add(new Setting("Układ HUD", "resetuj", this::resetLayout));
             list.add(new Setting("Wszystkie mody", "wyłącz", () -> mods.forEach(m -> {
-                if (m.on().getAsBoolean()) m.toggle().run();
+                if (!m.name().equals("Nasze menu") && !m.name().equals("Profile") && m.on().getAsBoolean()) m.toggle().run();
             })));
             return list;
         }
@@ -513,6 +514,32 @@ public class EditorScreen extends Screen {
             g.drawString(font, state, cx + (cw - font.width(state)) / 2, cy + 49, mix(GREY, WHITE, power), false);
         }
         g.disableScissor();
+
+        if (maxScroll() > 0) {
+            int bx = x + w() - 6, by = y + 32, bh = h() - 36;
+            boolean over = scrolling || in(mouseX, mouseY, bx - 3, by, 10, bh);
+            g.fill(bx, by, bx + 4, by + bh, 0xFF1C1C21);
+            int thumb = thumbHeight();
+            int ty = by + Math.round((bh - thumb) * Math.clamp(scrollShown / maxScroll(), 0f, 1f));
+            g.fill(bx, ty, bx + 4, ty + thumb, over ? 0xFFB794F6 : ON);
+        }
+    }
+
+    private int maxScroll() {
+        return Math.max(0, (visible().size() + cols() - 1) / cols() * 68 - (h() - 40));
+    }
+
+    private int thumbHeight() {
+        int bar = h() - 36;
+        return Math.max(20, bar * bar / (bar + maxScroll()));
+    }
+
+    /** Ustawia listę tak, żeby środek suwaka był pod kursorem. */
+    private void dragScroll(double my) {
+        int bar = h() - 36, thumb = thumbHeight();
+        double part = (my - (top() + 32) - thumb / 2.0) / Math.max(1, bar - thumb);
+        scroll = (int) Math.round(Math.clamp(part, 0, 1) * maxScroll());
+        scrollShown = scroll;
     }
 
     private void drawDetails(GuiGraphics g, int mouseX, int mouseY) {
@@ -679,6 +706,11 @@ public class EditorScreen extends Screen {
             paintAt(mx, my, event.button());
             return true;
         }
+        if (maxScroll() > 0 && in(mx, my, x + w() - 9, y + 32, 10, h() - 36)) {
+            scrolling = true;
+            dragScroll(my);
+            return true;
+        }
         if (my < y + 32 || my >= y + h() - 4) return true;
         List<Mod> list = visible();
         for (int i = 0; i < list.size(); i++) {
@@ -699,6 +731,10 @@ public class EditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (scrolling) {
+            dragScroll(event.y());
+            return true;
+        }
         if (!editing) {
             paintAt(event.x(), event.y(), event.button());
             return true;
@@ -721,6 +757,7 @@ public class EditorScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         dragged = null;
+        scrolling = false;
         return super.mouseReleased(event);
     }
 
