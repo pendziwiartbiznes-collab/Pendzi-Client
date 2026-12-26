@@ -1,12 +1,12 @@
 package pl.pendzi.client;
 
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 /** Założone kosmetyki i płaski podgląd postaci z przodu lub z tyłu. */
 class Cosmetics3D {
@@ -58,6 +58,27 @@ class Cosmetics3D {
             face(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z0), t, u + d + w, v + d, d, h, 64, 64, -1);
             face(p(x0, y0, z1), p(x1, y0, z1), p(x0, y0, z0), t, u + d, v, w, d, 64, 64, -1);
             face(p(x0, y1, z0), p(x1, y1, z0), p(x0, y1, z1), t, u + d + w, v, w, d, 64, 64, -1);
+        }
+
+        /** Model z Blockbencha. */
+        void model(Bb bb, float angle) {
+            for (Bb.Quad q : bb.quads) {
+                float side = q.anim() == Models.WING_L ? 1 : q.anim() == Models.WING_R ? -1 : 0;
+                float[][] c = new float[4][];
+                for (int i = 0; i < 4; i++) {
+                    float x = q.corners()[i][0], y = q.corners()[i][1], z = q.corners()[i][2];
+                    if (side != 0) {
+                        float turn = (float) Math.toRadians(side * angle);
+                        float dx = x - side, dz = z - 2.6f;
+                        x = side + dx * (float) Math.cos(turn) - dz * (float) Math.sin(turn);
+                        z = 2.6f + dx * (float) Math.sin(turn) + dz * (float) Math.cos(turn);
+                    }
+                    c[i] = p(x, y, z);
+                }
+                face(c[0], c[3], c[1], bb.texture, Math.round(Math.min(q.u0(), q.u1())), Math.round(Math.min(q.v0(), q.v1())),
+                        Math.max(1, Math.round(Math.abs(q.u1() - q.u0()))), Math.max(1, Math.round(Math.abs(q.v1() - q.v0()))),
+                        bb.width, bb.height, -1);
+            }
         }
 
         /** Klocek kosmetyku. angle to wychylenie skrzydła wokół osi przy plecach. */
@@ -149,8 +170,11 @@ class Cosmetics3D {
         }
 
         float angle = c.wingFlap ? 24 + (float) Math.sin(System.currentTimeMillis() / 420.0) * 16 : 18;
-        for (Models.Item item : worn())
-            for (Models.Cube q : item.cubes()) view.cube(q, angle);
+        for (Models.Item item : worn()) {
+            Bb bb = Bb.get(item.id());
+            if (bb != null) view.model(bb, angle);
+            else for (Models.Cube q : item.cubes()) view.cube(q, angle);
+        }
 
         g.pose().pushMatrix();
         g.pose().translate(cx, top + 8 * scale);
@@ -165,6 +189,11 @@ class Cosmetics3D {
         for (Models.Cube q : item.cubes())
             view.cube(new Models.Cube(q.x(), -q.y() - q.h(), -q.z() - q.d(), q.w(), q.h(), q.d(), q.color(),
                     Models.STILL), 0);
+        fit(g, view, cx, cy, size);
+    }
+
+    /** Skaluje i wyśrodkowuje widok na karcie. */
+    private static void fit(GuiGraphics g, View view, int cx, int cy, int size) {
         float minX = 999, maxX = -999, minY = 999, maxY = -999;
         for (Face f : view.faces)
             for (int i = 0; i < 4; i++) {
@@ -185,6 +214,13 @@ class Cosmetics3D {
 
     /** Mały obrazek peta albo kosmetyku na kartę w szafie. */
     static void icon(GuiGraphics g, Models.Item item, int cx, int cy, int size) {
+        Bb bb = Bb.get(item.id());
+        if (bb != null) {
+            View view = new View(item.slot().equals("wings") || item.slot().equals("back") ? 180 : 20);
+            view.model(bb, 0);
+            fit(g, view, cx, cy, size);
+            return;
+        }
         boolean pet = item.slot().equals("pet");
         if (pet && item.texture() == null) {
             petIcon(g, item, cx, cy, size);
