@@ -62,6 +62,9 @@ class Cosmetics3D {
 
         /** Klocek kosmetyku. angle to wychylenie skrzydła wokół osi przy plecach. */
         void cube(Models.Cube q, float angle) {
+            // płaskie detale (oczy, rumieńce) przysuwamy, żeby większa ściana ich nie zakryła
+            float thin = Math.min(q.w(), Math.min(q.h(), q.d()));
+            int start = faces.size();
             float x0 = q.x(), y0 = q.y(), z0 = q.z(), x1 = x0 + q.w(), y1 = y0 + q.h(), z1 = z0 + q.d();
             float side = q.anim() == Models.WING_L ? 1 : q.anim() == Models.WING_R ? -1 : 0;
             float[][] c = new float[8][];
@@ -81,6 +84,13 @@ class Cosmetics3D {
             solid(c[1], c[5], c[3], q.color(), 0.75f);
             solid(c[4], c[5], c[0], q.color(), 1.05f);
             solid(c[2], c[3], c[6], q.color(), 0.6f);
+            float bias = thin <= 0.1f ? 3.4f : thin <= 0.3f ? 2.6f : 0;
+            if (bias > 0)
+                for (int i = start; i < faces.size(); i++) {
+                    Face f = faces.get(i);
+                    faces.set(i, new Face(f.x(), f.y(), f.ax(), f.ay(), f.bx(), f.by(), f.depth() - bias,
+                            f.texture(), f.u(), f.v(), f.w(), f.h(), f.tw(), f.th(), f.color()));
+                }
         }
 
         private void solid(float[] tl, float[] tr, float[] bl, int color, float light) {
@@ -149,9 +159,37 @@ class Cosmetics3D {
         g.pose().popMatrix();
     }
 
+    /** Pet widziany z ukosa, powoli się obraca. */
+    private static void petIcon(GuiGraphics g, Models.Item item, int cx, int cy, int size) {
+        View view = new View(28 + (float) Math.sin(System.currentTimeMillis() / 900.0) * 18);
+        for (Models.Cube q : item.cubes())
+            view.cube(new Models.Cube(q.x(), -q.y() - q.h(), -q.z() - q.d(), q.w(), q.h(), q.d(), q.color(),
+                    Models.STILL), 0);
+        float minX = 999, maxX = -999, minY = 999, maxY = -999;
+        for (Face f : view.faces)
+            for (int i = 0; i < 4; i++) {
+                float x = f.x() + (i % 2) * f.ax() + (i / 2) * f.bx(), y = f.y() + (i % 2) * f.ay() + (i / 2) * f.by();
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+            }
+        float scale = Math.min(size / (maxX - minX), size / (maxY - minY));
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy);
+        g.pose().scale(scale, scale);
+        g.pose().translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
+        view.draw(g);
+        g.pose().popMatrix();
+    }
+
     /** Mały obrazek peta albo kosmetyku na kartę w szafie. */
     static void icon(GuiGraphics g, Models.Item item, int cx, int cy, int size) {
         boolean pet = item.slot().equals("pet");
+        if (pet && item.texture() == null) {
+            petIcon(g, item, cx, cy, size);
+            return;
+        }
         float minX = 99, maxX = -99, minY = 99, maxY = -99;
         for (Models.Cube q : item.cubes()) {
             float y = pet ? -q.y() - q.h() : q.y();

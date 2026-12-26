@@ -23,7 +23,8 @@ class Models {
         }
     }
 
-    static final int STILL = 0, WING_L = 1, WING_R = 2, LEG_A = 3, LEG_B = 4, TAIL = 5;
+    static final int STILL = 0, WING_L = 1, WING_R = 2, LEG_A = 3, LEG_B = 4, TAIL = 5,
+            PET_HEAD = 6, EYE = 7, EAR = 8;
     static final int HEAD = 0, BODY = 1, ARM_R = 2, ARM_L = 3, LEG_R = 4, LEG_L = 5;
     static final float[][] PIVOTS = {{0, 0, 0}, {0, 0, 0}, {-5, 2, 0}, {5, 2, 0}, {-1.9f, 12, 0}, {1.9f, 12, 0}};
 
