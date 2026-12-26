@@ -49,7 +49,8 @@ class Render3D {
             for (Models.Item item : Cosmetics3D.worn()) {
                 Bb bb = Bb.get(item.id());
                 if (bb != null) {
-                    model(bb, pose, collector, light, parts, time);
+                    float flap = PendziClient.config.wingFlap ? 24 + Mth.sin(time * 0.12f) * 16 : 18;
+                    bb.render(pose, collector, light, parts, flap);
                     continue;
                 }
                 for (int i = 0; i < parts.length; i++) {
@@ -81,37 +82,6 @@ class Render3D {
                 }
             }
         }
-    }
-
-    private static void model(Bb bb, PoseStack pose, SubmitNodeCollector collector, int light,
-                              ModelPart[] parts, float time) {
-        for (int i = 0; i < parts.length; i++)
-            for (int anim = Models.STILL; anim <= Models.WING_R; anim++) {
-                int part = i, group = anim;
-                var some = bb.quads.stream().filter(q -> q.part() == part && q.anim() == group).toList();
-                if (some.isEmpty()) continue;
-                float[] pivot = Models.PIVOTS[i];
-                pose.pushPose();
-                parts[i].translateAndRotate(pose);
-                pose.translate(-pivot[0] / 16, -pivot[1] / 16, -pivot[2] / 16);
-                if (anim != Models.STILL) {
-                    float side = anim == Models.WING_L ? 1 : -1;
-                    float angle = PendziClient.config.wingFlap ? 24 + Mth.sin(time * 0.12f) * 16 : 18;
-                    pose.translate(side / 16f, 0, 2.6f / 16);
-                    pose.mulPose(Axis.YP.rotationDegrees(-side * angle));
-                    pose.translate(-side / 16f, 0, -2.6f / 16);
-                }
-                collector.submitCustomGeometry(pose, RenderTypes.entityCutoutNoCull(bb.texture), (entry, buffer) -> {
-                    for (Bb.Quad q : some) {
-                        float[] p = new float[12];
-                        for (int k = 0; k < 4; k++)
-                            for (int j = 0; j < 3; j++) p[k * 3 + j] = q.corners()[k][j] / 16;
-                        quad(buffer, entry, -1, light, -1, p, q.u0() / bb.width, q.v0() / bb.height,
-                                q.u1() / bb.width, q.v1() / bb.height);
-                    }
-                });
-                pose.popPose();
-            }
     }
 
     /** Biała tekstura, którą barwimy kolorem wierzchołków. */

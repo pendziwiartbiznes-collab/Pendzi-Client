@@ -63,21 +63,11 @@ class Cosmetics3D {
         /** Model z Blockbencha. */
         void model(Bb bb, float angle) {
             for (Bb.Quad q : bb.quads) {
-                float side = q.anim() == Models.WING_L ? 1 : q.anim() == Models.WING_R ? -1 : 0;
-                float[][] c = new float[4][];
-                for (int i = 0; i < 4; i++) {
-                    float x = q.corners()[i][0], y = q.corners()[i][1], z = q.corners()[i][2];
-                    if (side != 0) {
-                        float turn = (float) Math.toRadians(side * angle);
-                        float dx = x - side, dz = z - 2.6f;
-                        x = side + dx * (float) Math.cos(turn) - dz * (float) Math.sin(turn);
-                        z = 2.6f + dx * (float) Math.sin(turn) + dz * (float) Math.cos(turn);
-                    }
-                    c[i] = p(x, y, z);
-                }
-                face(c[0], c[3], c[1], bb.texture, Math.round(Math.min(q.u0(), q.u1())), Math.round(Math.min(q.v0(), q.v1())),
-                        Math.max(1, Math.round(Math.abs(q.u1() - q.u0()))), Math.max(1, Math.round(Math.abs(q.v1() - q.v0()))),
-                        bb.width, bb.height, -1);
+                float[] uv = q.uv();
+                face(Bb.corner(q, 0, angle), Bb.corner(q, 3, angle), Bb.corner(q, 1, angle), bb.texture,
+                        Math.round(Math.min(uv[0], uv[2])), Math.round(Math.min(uv[1], uv[3])),
+                        Math.max(1, Math.round(Math.abs(uv[2] - uv[0]))), Math.max(1, Math.round(Math.abs(uv[3] - uv[1]))),
+                        bb.tw, bb.th, -1);
             }
         }
 
