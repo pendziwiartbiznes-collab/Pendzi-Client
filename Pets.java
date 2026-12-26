@@ -1,6 +1,8 @@
 package pl.pendzi.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -22,6 +24,8 @@ public class Pets {
     /** Siedzisz na kozie. Widać to tylko u Ciebie, serwer widzi zwykłe chodzenie. */
     public static boolean riding;
     public static final double SEAT = 0.3; // o ile wyżej siedzisz (w blokach)
+    private static int age, ram;
+    private static boolean grounded = true;
     private static boolean useLocked; // jedno kliknięcie = jedno wsiadanie albo zsiadanie
     private static float ridePrev, rideNow;
 
@@ -79,6 +83,7 @@ public class Pets {
 
     private static void remove() {
         riding = false;
+        ram = 0;
         if (pet != null && pet.level() instanceof net.minecraft.client.multiplayer.ClientLevel level)
             level.removeEntity(ID, Entity.RemovalReason.DISCARDED);
         pet = null;
@@ -108,6 +113,7 @@ public class Pets {
             mc.level.addEntity(pet);
         }
         String name = (c.petName.isBlank() ? wanted.name() : c.petName) + " §7[" + mc.getUser().getName() + "]";
+        if (kind.equals("goat")) name = "§6✦ §e" + name + " §6✦";
         if (!name.equals(shownName)) {
             shownName = name;
             pet.setCustomName(Component.literal(name));
@@ -118,6 +124,55 @@ public class Pets {
         pet.setCustomNameVisible(!riding);
         if (riding) ride(mc);
         else move(mc, wanted);
+        if (kind.equals("goat")) magic(mc);
+    }
+
+    /** Magiczna koza: aureola, tęczowy ślad, iskry z rogów, błysk po skoku i taran. Tylko efekty. */
+    private static void magic(Minecraft mc) {
+        var level = mc.level;
+        var p = mc.player;
+        age++;
+        double x = pet.getX(), y = pet.getY(), z = pet.getZ();
+        double turn = Math.toRadians(riding ? rideNow : yaw), fx = -Math.sin(turn), fz = Math.cos(turn);
+        double hx = x + fx * 0.65, hz = z + fz * 0.65; // nad głową
+
+        // złota aureola kręci się nad rogami
+        for (int i = 0; i < 2; i++) {
+            double a = age * 0.25 + i * Math.PI;
+            level.addParticle(new DustParticleOptions(0xFFD54A, 0.6f),
+                    hx + Math.cos(a) * 0.28, y + 1.35, hz + Math.sin(a) * 0.28, 0, 0, 0);
+        }
+        // tęczowy ślad, gdy biegnie
+        if (Math.hypot(x - pet.xo, z - pet.zo) > 0.03)
+            for (int i = 0; i < 3; i++) {
+                int color = Mth.hsvToRgb((age * 0.03f + i * 0.08f) % 1f, 0.8f, 1f);
+                level.addParticle(new DustParticleOptions(color, 1.1f),
+                        x - fx * 0.6 + (RANDOM.nextDouble() - 0.5) * 0.4, y + 0.2 + i * 0.22,
+                        z - fz * 0.6 + (RANDOM.nextDouble() - 0.5) * 0.4, 0, 0, 0);
+            }
+        if (age % 8 == 0)
+            level.addParticle(ParticleTypes.END_ROD, hx + (RANDOM.nextDouble() - 0.5) * 0.4, y + 1.1,
+                    hz + (RANDOM.nextDouble() - 0.5) * 0.4, 0, 0.02, 0);
+        // pierścień iskier po wylądowaniu
+        boolean ground = riding ? p.onGround() : pet.onGround();
+        if (ground && !grounded)
+            for (int i = 0; i < 16; i++) {
+                double a = i * Math.PI / 8;
+                level.addParticle(ParticleTypes.END_ROD, x, y + 0.1, z, Math.cos(a) * 0.12, 0.01, Math.sin(a) * 0.12);
+            }
+        grounded = ground;
+        // taran: gdy machniesz ręką na kozie, pochyla łeb (bez obrażeń)
+        if (riding && p.swinging && ram == 0) {
+            ram = 16;
+            pet.handleEntityEvent((byte) 58);
+        }
+        if (ram > 0) {
+            ram--;
+            for (int i = 0; i < 3; i++)
+                level.addParticle(ParticleTypes.ELECTRIC_SPARK, hx + fx * 0.3, y + 0.6, hz + fz * 0.3,
+                        fx * 0.5 + RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() * 0.5, fz * 0.5 + RANDOM.nextDouble() - 0.5);
+            if (ram == 0) pet.handleEntityEvent((byte) 59);
+        }
     }
 
     /** Wołane przy każdym prawym kliku. true = klik zużyty na kozę (nie stawia bloku). */
