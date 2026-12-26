@@ -1,92 +1,66 @@
 package pl.pendzi.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
-import pl.pendzi.client.mixin.OptionAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
-import java.util.EnumSet;
 
-public class PendziClient implements ClientModInitializer {
-    public static Config config;
-    public static KeyMapping menu, zoom;
-    private final EnumSet<EquipmentSlot> warned = EnumSet.noneOf(EquipmentSlot.class);
+public final class PendziClient implements ClientModInitializer {
+    private static boolean hudEnabled = true;
+    private static KeyMapping toggleHudKey;
 
     @Override
     public void onInitializeClient() {
-        config = Config.load();
-        var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("pendzi", "main"));
-        menu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.menu",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
-        zoom = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.zoom",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+        toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.pendziclient.toggle_hud",
+                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                KeyMapping.Category.MISC
+        ));
 
-        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (g, delta) -> {
-            if (!config.crosshair) original.render(g, delta);
-            else if (Minecraft.getInstance().options.getCameraType().isFirstPerson())
-                Crosshair.draw(g, g.guiWidth() / 2, g.guiHeight() / 2);
-        });
-
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("pendzi", "hud"), (g, delta) -> {
-            Minecraft mc = Minecraft.getInstance();
-            Hud.countClicks();
-            if (mc.player == null || mc.options.hideGui || mc.screen instanceof EditorScreen) return;
-            for (Hud.Part p : Hud.parts())
-                if (p.el().on) Hud.draw(g, p);
-        });
-
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (menu.consumeClick()) mc.setScreen(new EditorScreen());
-            if (mc.player != null) checkArmor(mc);
-            if (config.sprint && mc.player != null && mc.screen == null
-                    && (!config.sprintForward || mc.options.keyUp.isDown()))
-                mc.options.keySprint.setDown(true);
-            if (mc.player != null) trackDeath(mc);
-            if (config.sneak && mc.player != null && mc.screen == null)
-                mc.options.keyShift.setDown(!config.sneakGround || mc.player.onGround());
-            if (config.noRain && mc.level != null) {
-                mc.level.setRainLevel(0f);
-                if (config.noThunder) mc.level.setThunderLevel(0f);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (toggleHudKey.consumeClick()) {
+                hudEnabled = !hudEnabled;
             }
-            if (config.fullbright) setGamma(mc, config.brightness);
         });
+
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("pendziclient", "client_hud"),
+                (graphics, tickCounter) -> renderHud(graphics, Minecraft.getInstance())
+        );
     }
 
-    private boolean wasDead;
-
-    private void trackDeath(Minecraft mc) {
-        boolean dead = mc.player.isDeadOrDying();
-        if (dead && !wasDead) {
-            config.died = true;
-            config.deathX = mc.player.getBlockX();
-            config.deathY = mc.player.getBlockY();
-            config.deathZ = mc.player.getBlockZ();
-            config.save();
+    private static void renderHud(GuiGraphics graphics, Minecraft client) {
+        if (!hudEnabled || client.player == null || client.options.hideGui) {
+            return;
         }
-        wasDead = dead;
-    }
 
-    static void setGamma(Minecraft mc, double value) {
-        ((OptionAccessor) (Object) mc.options.gamma()).pendzi$setValue(value);
-    }
+        int x = 8;
+        int y = 8;
+        int white = 0xFFFFFFFF;
+        int pink = 0xFFFF72D2;
+        int purple = 0xFFCA8BFF;
 
-    private void checkArmor(Minecraft mc) {
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-                EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND}) {
-            ItemStack s = mc.player.getItemBySlot(slot);
-            boolean low = s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= s.getMaxDamage() * config.alarmAt / 100.0;
-            if (!low) warned.remove(slot);
-            else if (warned.add(slot) && config.warning)
-                mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1f, config.alarmPitch);
-        }
+        graphics.fill(x - 4, y - 4, x + 116, y + 57, 0x990D0618);
+        graphics.fill(x - 4, y - 4, x + 116, y - 2, pink);
+
+        graphics.drawString(client.font, "PENDZI CLIENT", x, y, pink, true);
+        graphics.drawString(client.font, "FPS: " + client.getFps(), x, y + 14, white, true);
+
+        double dx = client.player.getX() - client.player.xo;
+        double dz = client.player.getZ() - client.player.zo;
+        int cpsPlaceholder = 0;
+
+        graphics.drawString(client.font,
+                String.format(java.util.Locale.ROOT, "XYZ: %.1f / %.1f / %.1f",
+                        client.player.getX(), client.player.getY(), client.player.getZ()),
+                x, y + 27, purple, true);
+        graphics.drawString(client.font, "HUD: RIGHT SHIFT", x, y + 40, white, true);
     }
 }

@@ -1,3 +1,21 @@
-{"schemaVersion":1,"id":"pendzi","version":"${version}","name":"Pendzi Client","icon":"assets/pendzi/icon.png","authors":["Pendziwiart"],"environment":"client",
-"entrypoints":{"client":["pl.pendzi.client.PendziClient"]},"mixins":["pendzi.mixins.json"],
-"depends":{"fabricloader":">=0.18.0","minecraft":"1.21.11","java":">=21","fabric-api":"*"}}
+{
+  "schemaVersion": 1,
+  "id": "pendziclient",
+  "version": "${version}",
+  "name": "Pendzi Client",
+  "description": "Lekki klient PvP/HUD dla Minecraft Java 1.21.11.",
+  "authors": ["Pendzi"],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/pendziclient/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["pl.pendzi.client.PendziClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
