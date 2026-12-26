@@ -20,6 +20,10 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** Rysuje kosmetyki na graczu i peta chodzącego za nim. */
@@ -29,6 +33,9 @@ class Render3D {
     private static Vec3 pet, petBefore;
     private static float petYaw, walk;
     private static boolean moving;
+    private static double fall, goalAngle, goalRadius = 2;
+    private static int goalTimer, stuck;
+    private static net.minecraft.world.level.Level petLevel;
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void register() {
@@ -166,28 +173,121 @@ class Render3D {
             }
     }
 
-    /** Pet idzie za graczem jak pies: rusza, gdy się oddalisz, i staje obok. */
+    /** Na jakiej wysokości pet może stanąć w punkcie (x, z). NaN = ściana, nie da się tam wejść. */
+    private static double ground(Level level, double x, double z, double from) {
+        double limit = from + 1.25;
+        for (int y = Mth.floor(limit); y >= Mth.floor(from) - 12; y--) {
+            BlockPos pos = BlockPos.containing(x, y, z);
+            var shape = level.getBlockState(pos).getCollisionShape(level, pos);
+            double top;
+            if (!shape.isEmpty()) top = y + shape.max(Direction.Axis.Y);
+            else if (!level.getFluidState(pos).isEmpty()) top = y + 0.85;
+            else continue;
+            if (top > limit) {
+                // za wysoko: albo ściana, albo sufit nad głową
+                if (!shape.isEmpty() && y + shape.min(Direction.Axis.Y) < from + 0.8) return Double.NaN;
+                continue;
+            }
+            // czy nad tym miejscem jest luz na peta
+            BlockPos head = BlockPos.containing(x, top + 0.5, z);
+            var above = level.getBlockState(head).getCollisionShape(level, head);
+            if (!above.isEmpty() && head.getY() + above.min(Direction.Axis.Y) < top + 0.6
+                    && head.getY() + above.max(Direction.Axis.Y) > top + 0.1) return Double.NaN;
+            return top;
+        }
+        return from - 12;
+    }
+
+    private static boolean flies(String id) {
+        return id.equals("smok") || id.equals("duszek");
+    }
+
+    private static void spawn(Player p) {
+        pet = p.position();
+        petBefore = pet;
+        fall = 0;
+        stuck = 0;
+        moving = false;
+    }
+
+    /** Pet chodzi po terenie i trzyma się blisko gracza, ale raz bliżej, raz dalej. */
     static void tick(Minecraft mc) {
         var p = mc.player;
         if (p == null || !Models.PETS.containsKey(PendziClient.config.pet)) {
             pet = null;
             return;
         }
-        if (pet == null || pet.distanceTo(p.position()) > 14) {
-            pet = p.position();
-            petBefore = pet;
+        Level level = p.level();
+        if (pet == null || level != petLevel || pet.distanceTo(p.position()) > 16) {
+            petLevel = level;
+            spawn(p);
             return;
         }
         petBefore = pet;
-        double dx = p.getX() - pet.x, dz = p.getZ() - pet.z;
-        double distance = Math.sqrt(dx * dx + dz * dz);
-        moving = distance > 1.8;
-        double speed = moving ? Math.min(0.45, (distance - 1.8) * 0.22) : 0;
-        double y = p.onGround() || Math.abs(p.getY() - pet.y) > 2 ? Mth.lerp(0.35, pet.y, p.getY()) : pet.y;
-        if (distance > 0.01) {
-            pet = new Vec3(pet.x + dx / distance * speed, y, pet.z + dz / distance * speed);
-            petYaw = Mth.rotLerp(0.4f, petYaw, (float) Math.toDegrees(Math.atan2(-dx, dz)));
+
+        // co kilka sekund nowe ulubione miejsce obok gracza
+        if (--goalTimer <= 0) {
+            goalTimer = 40 + (int) (Math.random() * 100);
+            goalAngle = Math.random() * Math.PI * 2;
+            goalRadius = 1.3 + Math.random() * 3;
         }
+        double gx = p.getX() + Math.cos(goalAngle) * goalRadius;
+        double gz = p.getZ() + Math.sin(goalAngle) * goalRadius;
+        double dx = gx - pet.x, dz = gz - pet.z;
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        double toPlayer = Math.sqrt(Mth.square(p.getX() - pet.x) + Mth.square(p.getZ() - pet.z));
+        // histereza, żeby nie drgał w miejscu
+        moving = distance > (moving ? 0.3 : 1.0);
+
+        boolean flying = flies(PendziClient.config.pet);
+        double x = pet.x, y = pet.y, z = pet.z;
+        double speed = moving ? Math.min(0.42, 0.06 + Math.max(0, toPlayer - 2) * 0.08) : 0;
+        speed = Math.min(speed, distance);
+        boolean blocked = false;
+        if (speed > 0.01) {
+            double direct = Math.atan2(dz, dx);
+            blocked = true;
+            // jak przed nim ściana, próbuje ją obejść
+            for (double turn : new double[]{0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9}) {
+                double cx = Math.cos(direct + turn), cz = Math.sin(direct + turn);
+                double ahead = ground(level, x + cx * (speed + 0.3), z + cz * (speed + 0.3), y);
+                double next = ground(level, x + cx * speed, z + cz * speed, y);
+                if (Double.isNaN(ahead) || Double.isNaN(next)) continue;
+                double step = Math.max(ahead, next);
+                if (!flying && step > y + 0.6 && fall == 0) fall = 0.42; // skok na blok
+                if (flying || step <= y + 0.6) {
+                    x += cx * speed;
+                    z += cz * speed;
+                }
+                petYaw = Mth.rotLerp(0.4f, petYaw, (float) Math.toDegrees(Math.atan2(-cx, cz)));
+                blocked = false;
+                break;
+            }
+        } else if (toPlayer > 0.3) {
+            // stoi i patrzy na Ciebie
+            petYaw = Mth.rotLerp(0.15f, petYaw, (float) Math.toDegrees(Math.atan2(pet.x - p.getX(), p.getZ() - pet.z)));
+        }
+
+        double floor = ground(level, x, z, y);
+        if (flying) {
+            double want = Double.isNaN(floor) || blocked ? y + 1 : Math.max(floor, p.getY());
+            y = Mth.lerp(0.2, y, want);
+            fall = 0;
+        } else {
+            if (Double.isNaN(floor)) floor = y;
+            y += fall;
+            if (y <= floor + 0.05) {
+                // schody i półbloki wchodzi od razu, render i tak to wygładza
+                y = floor;
+                fall = Math.max(0, fall - 0.08);
+            } else fall = Math.max(-0.8, (fall - 0.08) * 0.98);
+        }
+        pet = new Vec3(x, y, z);
+
+        // zablokował się albo został daleko pod lub nad graczem
+        boolean lost = toPlayer > 6 || p.onGround() && Math.abs(p.getY() - y) > 4;
+        stuck = lost ? stuck + 1 : 0;
+        if (stuck > 80) spawn(p);
         if (moving) walk += (float) speed * 5;
     }
 
@@ -199,7 +299,7 @@ class Render3D {
         float time = mc.player.tickCount + partial;
         Vec3 pos = petBefore.lerp(pet, partial);
         Vec3 camera = context.worldState().cameraRenderState.pos;
-        boolean flying = model.id().equals("smok") || model.id().equals("duszek");
+        boolean flying = flies(model.id());
         double hover = flying ? 0.55 + Math.sin(time * 0.12) * 0.1 : 0;
         PoseStack pose = context.matrices();
         Identifier texture = model.texture() == null ? white() : Identifier.withDefaultNamespace(model.texture());

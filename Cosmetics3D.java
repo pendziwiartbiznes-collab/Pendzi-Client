@@ -3,6 +3,7 @@ package pl.pendzi.client;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -18,72 +19,134 @@ class Cosmetics3D {
         return list;
     }
 
-    private record Flat(float x, float y, float w, float h, float depth, int color) {}
+    /** Jedna ściana na ekranie: lewy górny róg i dwa boki. tw == 0 oznacza jednolity kolor. */
+    private record Face(float x, float y, float ax, float ay, float bx, float by, float depth,
+                        Identifier texture, int u, int v, int w, int h, int tw, int th, int color) {}
 
-    private static void skin(GuiGraphics g, Identifier t, float x, float y, int u, int v, int w, int h) {
-        g.blit(RenderPipelines.GUI_TEXTURED, t, Math.round(x), Math.round(y), u, v, w, h, 64, 64);
-    }
+    /** Obrót postaci i rzut na ekran. */
+    private static class View {
+        final List<Face> faces = new ArrayList<>();
+        final float cos, sin;
+        static final float PITCH_COS = (float) Math.cos(0.18), PITCH_SIN = (float) Math.sin(0.18);
 
-    /** cx to środek postaci, top to czubek głowy, scale to piksele ekranu na piksel skina. */
-    static void preview(GuiGraphics g, Identifier texture, boolean slim, int cx, int top, float scale, boolean back) {
-        Config c = PendziClient.config;
-        float flap = (float) Math.cos(Math.toRadians(c.wingFlap ? 24 + Math.sin(System.currentTimeMillis() / 420.0) * 16 : 18));
-        List<Flat> behind = new ArrayList<>(), front = new ArrayList<>();
-        for (Models.Item item : worn())
-            for (Models.Cube q : item.cubes()) {
-                float x = q.x(), w = q.w();
-                if (q.anim() == Models.WING_L) { x = 1 + (x - 1) * flap; w *= flap; }
-                if (q.anim() == Models.WING_R) { x = -1 + (x + 1) * flap; w *= flap; }
-                float z = q.z() + q.d() / 2;
-                Flat flat = new Flat(back ? -x - w : x, q.y(), w, q.h(), back ? z : -z, q.color());
-                // to, co jest po drugiej stronie postaci, rysujemy przed skinem
-                boolean hidden = back ? z < -1.9f : z > 1.9f;
-                (hidden ? behind : front).add(flat);
-            }
-        behind.sort(Comparator.comparingDouble(Flat::depth));
-        front.sort(Comparator.comparingDouble(Flat::depth));
-        g.pose().pushMatrix();
-        g.pose().translate(cx, top);
-        g.pose().scale(scale / 4, scale / 4);
-        fill(g, behind);
-        g.pose().popMatrix();
-
-        int arm = slim ? 3 : 4;
-        g.pose().pushMatrix();
-        g.pose().translate(cx, top);
-        g.pose().scale(scale, scale);
-        if (back) {
-            skin(g, texture, -4, 0, 24, 8, 8, 8);
-            skin(g, texture, -4, 0, 56, 8, 8, 8);
-            skin(g, texture, -4, 8, 32, 20, 8, 12);
-            skin(g, texture, -4 - arm, 8, slim ? 43 : 44, 52, arm, 12);
-            skin(g, texture, 4, 8, slim ? 51 : 52, 20, arm, 12);
-            skin(g, texture, -4, 20, 28, 52, 4, 12);
-            skin(g, texture, 0, 20, 12, 20, 4, 12);
-        } else {
-            skin(g, texture, -4, 0, 8, 8, 8, 8);
-            skin(g, texture, -4, 0, 40, 8, 8, 8);
-            skin(g, texture, -4, 8, 20, 20, 8, 12);
-            skin(g, texture, -4 - arm, 8, 44, 20, arm, 12);
-            skin(g, texture, 4, 8, 36, 52, arm, 12);
-            skin(g, texture, -4, 20, 4, 20, 4, 12);
-            skin(g, texture, 0, 20, 20, 52, 4, 12);
+        View(float yaw) {
+            cos = (float) Math.cos(Math.toRadians(yaw));
+            sin = (float) Math.sin(Math.toRadians(yaw));
         }
-        Identifier cape = back ? Cosmetics.capeTexture(c.cape) : null;
-        if (cape != null) g.blit(RenderPipelines.GUI_TEXTURED, cape, -5, 8, 1f, 1f, 10, 16, 64, 32);
-        g.pose().popMatrix();
 
-        g.pose().pushMatrix();
-        g.pose().translate(cx, top);
-        g.pose().scale(scale / 4, scale / 4);
-        fill(g, front);
-        g.pose().popMatrix();
+        float[] project(float[] p) {
+            float x = p[0] * cos - p[2] * sin, z = p[0] * sin + p[2] * cos, y = p[1] - 12;
+            return new float[]{x, 12 + y * PITCH_COS - z * PITCH_SIN, y * PITCH_SIN + z * PITCH_COS};
+        }
+
+        /** Rogi: lewy górny, prawy górny, lewy dolny (patrząc z zewnątrz). Tylne ściany pomijamy. */
+        void face(float[] tl, float[] tr, float[] bl, Identifier texture, int u, int v, int w, int h,
+                  int tw, int th, int color) {
+            float[] a = project(tl), b = project(tr), c = project(bl);
+            float ax = b[0] - a[0], ay = b[1] - a[1], bx = c[0] - a[0], by = c[1] - a[1];
+            if (ax * by - ay * bx <= 0.0001f) return;
+            float depth = (b[2] + c[2]) / 2;
+            faces.add(new Face(a[0], a[1], ax, ay, bx, by, depth, texture, u, v, w, h, tw, th, color));
+        }
+
+        /** Klocek skina: w, h, d to rozmiar na teksturze, grow powiększa warstwę wierzchnią. */
+        void skinBox(Identifier t, float x, float y, float z, int w, int h, int d, int u, int v, float grow) {
+            float x0 = x - grow, y0 = y - grow, z0 = z - grow, x1 = x + w + grow, y1 = y + h + grow, z1 = z + d + grow;
+            face(p(x0, y0, z0), p(x1, y0, z0), p(x0, y1, z0), t, u + d, v + d, w, h, 64, 64, -1);
+            face(p(x1, y0, z1), p(x0, y0, z1), p(x1, y1, z1), t, u + 2 * d + w, v + d, w, h, 64, 64, -1);
+            face(p(x0, y0, z1), p(x0, y0, z0), p(x0, y1, z1), t, u, v + d, d, h, 64, 64, -1);
+            face(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z0), t, u + d + w, v + d, d, h, 64, 64, -1);
+            face(p(x0, y0, z1), p(x1, y0, z1), p(x0, y0, z0), t, u + d, v, w, d, 64, 64, -1);
+            face(p(x0, y1, z0), p(x1, y1, z0), p(x0, y1, z1), t, u + d + w, v, w, d, 64, 64, -1);
+        }
+
+        /** Klocek kosmetyku. angle to wychylenie skrzydła wokół osi przy plecach. */
+        void cube(Models.Cube q, float angle) {
+            float x0 = q.x(), y0 = q.y(), z0 = q.z(), x1 = x0 + q.w(), y1 = y0 + q.h(), z1 = z0 + q.d();
+            float side = q.anim() == Models.WING_L ? 1 : q.anim() == Models.WING_R ? -1 : 0;
+            float[][] c = new float[8][];
+            for (int i = 0; i < 8; i++) {
+                float x = (i & 1) == 0 ? x0 : x1, y = (i & 2) == 0 ? y0 : y1, z = (i & 4) == 0 ? z0 : z1;
+                if (side != 0) {
+                    float turn = (float) Math.toRadians(side * angle);
+                    float dx = x - side, dz = z - 2.6f;
+                    x = side + dx * (float) Math.cos(turn) - dz * (float) Math.sin(turn);
+                    z = 2.6f + dx * (float) Math.sin(turn) + dz * (float) Math.cos(turn);
+                }
+                c[i] = p(x, y, z);
+            }
+            solid(c[0], c[1], c[2], q.color(), 0.92f);
+            solid(c[5], c[4], c[7], q.color(), 0.85f);
+            solid(c[4], c[0], c[6], q.color(), 0.75f);
+            solid(c[1], c[5], c[3], q.color(), 0.75f);
+            solid(c[4], c[5], c[0], q.color(), 1.05f);
+            solid(c[2], c[3], c[6], q.color(), 0.6f);
+        }
+
+        private void solid(float[] tl, float[] tr, float[] bl, int color, float light) {
+            int r = Math.min(255, (int) ((color >> 16 & 255) * light));
+            int gr = Math.min(255, (int) ((color >> 8 & 255) * light));
+            int b = Math.min(255, (int) ((color & 255) * light));
+            face(tl, tr, bl, null, 0, 0, 16, 16, 0, 0, color & 0xFF000000 | r << 16 | gr << 8 | b);
+        }
+
+        private static float[] p(float x, float y, float z) {
+            return new float[]{x, y, z};
+        }
+
+        void draw(GuiGraphics g) {
+            // najpierw najdalsze ściany
+            faces.sort(Comparator.comparingDouble((Face f) -> f.depth()).reversed());
+            for (Face f : faces) {
+                g.pose().pushMatrix();
+                g.pose().mul(new Matrix3x2f(f.ax() / f.w(), f.ay() / f.w(), f.bx() / f.h(), f.by() / f.h(), f.x(), f.y()));
+                if (f.texture() == null) g.fill(0, 0, f.w(), f.h(), f.color());
+                else g.blit(RenderPipelines.GUI_TEXTURED, f.texture(), 0, 0, f.u(), f.v(), f.w(), f.h(), f.tw(), f.th());
+                g.pose().popMatrix();
+            }
+        }
     }
 
-    private static void fill(GuiGraphics g, List<Flat> list) {
-        for (Flat f : list)
-            g.fill(Math.round(f.x() * 4), Math.round((f.y() + 8) * 4), Math.round((f.x() + f.w()) * 4),
-                    Math.round((f.y() + 8 + f.h()) * 4), f.color());
+    /** Stare wywołanie z menu głównego: widok z przodu albo z tyłu, lekko z boku. */
+    static void preview(GuiGraphics g, Identifier texture, boolean slim, int cx, int top, float scale, boolean back) {
+        preview(g, texture, slim, cx, top, scale, back ? 205f : 25f);
+    }
+
+    /** cx to środek postaci, top to czubek głowy, yaw to obrót w stopniach (0 = przodem). */
+    static void preview(GuiGraphics g, Identifier texture, boolean slim, int cx, int top, float scale, float yaw) {
+        Config c = PendziClient.config;
+        View view = new View(yaw);
+        int arm = slim ? 3 : 4;
+
+        view.skinBox(texture, -4, -8, -4, 8, 8, 8, 0, 0, 0);
+        view.skinBox(texture, -4, 0, -2, 8, 12, 4, 16, 16, 0);
+        view.skinBox(texture, -4 - arm, 0, -2, arm, 12, 4, 40, 16, 0);
+        view.skinBox(texture, 4, 0, -2, arm, 12, 4, 32, 48, 0);
+        view.skinBox(texture, -4, 12, -2, 4, 12, 4, 0, 16, 0);
+        view.skinBox(texture, 0, 12, -2, 4, 12, 4, 16, 48, 0);
+        // druga warstwa skina (czapka, bluza, rękawy, nogawki)
+        view.skinBox(texture, -4, -8, -4, 8, 8, 8, 32, 0, 0.5f);
+        view.skinBox(texture, -4, 0, -2, 8, 12, 4, 16, 32, 0.25f);
+        view.skinBox(texture, -4 - arm, 0, -2, arm, 12, 4, 40, 32, 0.25f);
+        view.skinBox(texture, 4, 0, -2, arm, 12, 4, 48, 48, 0.25f);
+        view.skinBox(texture, -4, 12, -2, 4, 12, 4, 0, 32, 0.25f);
+        view.skinBox(texture, 0, 12, -2, 4, 12, 4, 0, 48, 0.25f);
+
+        Identifier cape = Cosmetics.capeTexture(c.cape);
+        if (cape != null) {
+            view.face(View.p(5, 0, 3), View.p(-5, 0, 3), View.p(5, 16, 3), cape, 1, 1, 10, 16, 64, 32, -1);
+            view.face(View.p(-5, 0, 2.4f), View.p(5, 0, 2.4f), View.p(-5, 16, 2.4f), cape, 12, 1, 10, 16, 64, 32, -1);
+        }
+
+        float angle = c.wingFlap ? 24 + (float) Math.sin(System.currentTimeMillis() / 420.0) * 16 : 18;
+        for (Models.Item item : worn())
+            for (Models.Cube q : item.cubes()) view.cube(q, angle);
+
+        g.pose().pushMatrix();
+        g.pose().translate(cx, top + 8 * scale);
+        g.pose().scale(scale, scale);
+        view.draw(g);
+        g.pose().popMatrix();
     }
 
     /** Mały obrazek peta albo kosmetyku na kartę w szafie. */

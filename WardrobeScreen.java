@@ -25,6 +25,8 @@ class WardrobeScreen extends Screen {
     private final Screen parent;
     private int tab, page;
     private boolean back = true;
+    private float yaw = 205;
+    private boolean turning;
     private String message = "Przeciągnij PNG 64x64 albo kliknij Wgraj";
 
     WardrobeScreen(Screen parent, int tab) {
@@ -77,9 +79,14 @@ class WardrobeScreen extends Screen {
             Models.Item item = Models.ITEMS.get(e.id());
             if (e.on()) c.worn.remove(item.slot());
             else c.worn.put(item.slot(), item.id());
-            back = item.slot().equals("wings") || item.slot().equals("back");
+            look(item.slot().equals("wings") || item.slot().equals("back"));
         }
         c.save();
+    }
+
+    private void look(boolean fromBack) {
+        back = fromBack;
+        yaw = back ? 205 : 25;
     }
 
     private void clear() {
@@ -199,7 +206,7 @@ class WardrobeScreen extends Screen {
         Ui.panel(g, px, y + 34, 128, h() - 68, Ui.PANEL);
         float scale = Math.min(4.4f, (h() - 84) / 34f);
         g.enableScissor(px, y + 34, px + 128, y + h() - 34);
-        Cosmetics3D.preview(g, skinNow(), c.skinSlim && !c.skin.isEmpty(), px + 64, y + 34 + Math.round((h() - 68 - 32 * scale) / 2), scale, back);
+        Cosmetics3D.preview(g, skinNow(), c.skinSlim && !c.skin.isEmpty(), px + 64, y + 34 + Math.round((h() - 68 - 32 * scale) / 2), scale, yaw);
         g.disableScissor();
         Models.Item pet = Models.PETS.get(c.pet);
         if (pet != null) Cosmetics3D.icon(g, pet, px + 106, y + h() - 52, 26);
@@ -217,10 +224,13 @@ class WardrobeScreen extends Screen {
             if (Ui.in(mx, my, x + 8 + i * tabW, y + 8, tabW - 4, 18)) {
                 tab = i;
                 page = 0;
-                if (i == 0 || i == 1) back = true;
-                if (i == 2 || i == 5) back = false;
+                if (i == 0 || i == 1) look(true);
+                if (i == 2 || i == 5) look(false);
                 return true;
             }
+        // złapanie postaci myszką
+        turning = event.button() == 0 && Ui.in(mx, my, px, y + 34, 128, h() - 68);
+        if (turning) return true;
         List<Entry> list = entries();
         int per = cols() * rows();
         for (int i = 0; i < per && page * per + i < list.size(); i++)
@@ -240,9 +250,16 @@ class WardrobeScreen extends Screen {
             if (tab == 0 && Ui.in(mx, my, x + 122, by, 100, 18)) c.capeShine = !c.capeShine;
         }
         if (list.size() > per && Ui.in(mx, my, x + listW() - 50, by, 46, 18)) page = (page + 1) % ((list.size() + per - 1) / per);
-        if (Ui.in(mx, my, px, by, 62, 18)) back = !back;
+        if (Ui.in(mx, my, px, by, 62, 18)) look(!back);
         if (Ui.in(mx, my, px + 66, by, 62, 18)) onClose();
         c.save();
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (!turning) return super.mouseDragged(event, dragX, dragY);
+        yaw = (yaw + (float) dragX * 2) % 360;
         return true;
     }
 
