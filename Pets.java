@@ -19,38 +19,38 @@ import java.util.Random;
 /** Pety: prawdziwe moby z gry, istniejące tylko u Ciebie. Chodzą po blokach jak pies. */
 public class Pets {
     public static final int ID = -424242;
-    record Kind(String name, EntityType<?> type, Item egg, double height, boolean flies) {}
+    record Kind(String name, EntityType<?> type, Item egg, boolean flies) {}
     static final Map<String, Kind> ALL = new LinkedHashMap<>();
 
-    private static void add(String id, String name, EntityType<?> type, Item egg, double height, boolean flies) {
-        ALL.put(id, new Kind(name, type, egg, height, flies));
+    private static void add(String id, String name, EntityType<?> type, Item egg, boolean flies) {
+        ALL.put(id, new Kind(name, type, egg, flies));
     }
 
     static {
-        add("wolf", "Piesek", EntityType.WOLF, Items.WOLF_SPAWN_EGG, 0.55, false);
-        add("cat", "Kotek", EntityType.CAT, Items.CAT_SPAWN_EGG, 0.45, false);
-        add("fox", "Lis", EntityType.FOX, Items.FOX_SPAWN_EGG, 0.45, false);
-        add("pig", "Świnka", EntityType.PIG, Items.PIG_SPAWN_EGG, 0.55, false);
-        add("cow", "Krówka", EntityType.COW, Items.COW_SPAWN_EGG, 0.7, false);
-        add("sheep", "Owieczka", EntityType.SHEEP, Items.SHEEP_SPAWN_EGG, 0.65, false);
-        add("chicken", "Kurka", EntityType.CHICKEN, Items.CHICKEN_SPAWN_EGG, 0.45, false);
-        add("rabbit", "Królik", EntityType.RABBIT, Items.RABBIT_SPAWN_EGG, 0.4, false);
-        add("panda", "Panda", EntityType.PANDA, Items.PANDA_SPAWN_EGG, 0.65, false);
-        add("goat", "Koza", EntityType.GOAT, Items.GOAT_SPAWN_EGG, 0.65, false);
-        add("turtle", "Żółw", EntityType.TURTLE, Items.TURTLE_SPAWN_EGG, 0.3, false);
-        add("frog", "Żabka", EntityType.FROG, Items.FROG_SPAWN_EGG, 0.35, false);
-        add("axolotl", "Aksolotl", EntityType.AXOLOTL, Items.AXOLOTL_SPAWN_EGG, 0.3, false);
-        add("warden", "Warden", EntityType.WARDEN, Items.WARDEN_SPAWN_EGG, 0.8, false);
-        add("creeper", "Creeper", EntityType.CREEPER, Items.CREEPER_SPAWN_EGG, 0.65, false);
-        add("enderman", "Enderman", EntityType.ENDERMAN, Items.ENDERMAN_SPAWN_EGG, 0.9, false);
-        add("zombie", "Zombie", EntityType.ZOMBIE, Items.ZOMBIE_SPAWN_EGG, 0.7, false);
-        add("skeleton", "Szkielet", EntityType.SKELETON, Items.SKELETON_SPAWN_EGG, 0.7, false);
-        add("iron_golem", "Golem", EntityType.IRON_GOLEM, Items.IRON_GOLEM_SPAWN_EGG, 0.85, false);
-        add("snow_golem", "Bałwanek", EntityType.SNOW_GOLEM, Items.SNOW_GOLEM_SPAWN_EGG, 0.7, false);
-        add("slime", "Slime", EntityType.SLIME, Items.SLIME_SPAWN_EGG, 0.45, false);
-        add("bee", "Pszczółka", EntityType.BEE, Items.BEE_SPAWN_EGG, 0.35, true);
-        add("allay", "Allay", EntityType.ALLAY, Items.ALLAY_SPAWN_EGG, 0.4, true);
-        add("parrot", "Papuga", EntityType.PARROT, Items.PARROT_SPAWN_EGG, 0.45, true);
+        add("wolf", "Piesek", EntityType.WOLF, Items.WOLF_SPAWN_EGG, false);
+        add("cat", "Kotek", EntityType.CAT, Items.CAT_SPAWN_EGG, false);
+        add("fox", "Lis", EntityType.FOX, Items.FOX_SPAWN_EGG, false);
+        add("pig", "Świnka", EntityType.PIG, Items.PIG_SPAWN_EGG, false);
+        add("cow", "Krówka", EntityType.COW, Items.COW_SPAWN_EGG, false);
+        add("sheep", "Owieczka", EntityType.SHEEP, Items.SHEEP_SPAWN_EGG, false);
+        add("chicken", "Kurka", EntityType.CHICKEN, Items.CHICKEN_SPAWN_EGG, false);
+        add("rabbit", "Królik", EntityType.RABBIT, Items.RABBIT_SPAWN_EGG, false);
+        add("panda", "Panda", EntityType.PANDA, Items.PANDA_SPAWN_EGG, false);
+        add("goat", "Koza", EntityType.GOAT, Items.GOAT_SPAWN_EGG, false);
+        add("turtle", "Żółw", EntityType.TURTLE, Items.TURTLE_SPAWN_EGG, false);
+        add("frog", "Żabka", EntityType.FROG, Items.FROG_SPAWN_EGG, false);
+        add("axolotl", "Aksolotl", EntityType.AXOLOTL, Items.AXOLOTL_SPAWN_EGG, false);
+        add("warden", "Warden", EntityType.WARDEN, Items.WARDEN_SPAWN_EGG, false);
+        add("creeper", "Creeper", EntityType.CREEPER, Items.CREEPER_SPAWN_EGG, false);
+        add("enderman", "Enderman", EntityType.ENDERMAN, Items.ENDERMAN_SPAWN_EGG, false);
+        add("zombie", "Zombie", EntityType.ZOMBIE, Items.ZOMBIE_SPAWN_EGG, false);
+        add("skeleton", "Szkielet", EntityType.SKELETON, Items.SKELETON_SPAWN_EGG, false);
+        add("iron_golem", "Golem", EntityType.IRON_GOLEM, Items.IRON_GOLEM_SPAWN_EGG, false);
+        add("snow_golem", "Bałwanek", EntityType.SNOW_GOLEM, Items.SNOW_GOLEM_SPAWN_EGG, false);
+        add("slime", "Slime", EntityType.SLIME, Items.SLIME_SPAWN_EGG, false);
+        add("bee", "Pszczółka", EntityType.BEE, Items.BEE_SPAWN_EGG, true);
+        add("allay", "Allay", EntityType.ALLAY, Items.ALLAY_SPAWN_EGG, true);
+        add("parrot", "Papuga", EntityType.PARROT, Items.PARROT_SPAWN_EGG, true);
     }
 
     private static final Random RANDOM = new Random();
@@ -61,6 +61,11 @@ public class Pets {
     private static float yaw;
     private static int think;
     private static boolean following;
+    // rozglądanie: głowa rusza się niezależnie od tułowia, jak u zwykłych mobów
+    private static float headYaw, pitch, lookYaw, lookPitch;
+    private static int lookTime;
+    private static boolean watching;
+    private static final double SCALE = 0.8; // 20% mniejsze od zwykłych
 
     private static void remove() {
         if (pet != null && pet.level() instanceof net.minecraft.client.multiplayer.ClientLevel level)
@@ -86,7 +91,8 @@ public class Pets {
             pet.setId(ID);
             pet.setSilent(true);
             var scale = pet.getAttribute(Attributes.SCALE);
-            if (scale != null) scale.setBaseValue(Math.min(1.0, wanted.height() / Math.max(0.1, pet.getBbHeight())));
+            if (scale != null) scale.setBaseValue(SCALE);
+            pet.refreshDimensions();
             teleport(p.position(), p.getYRot());
             mc.level.addEntity(pet);
         }
@@ -106,6 +112,11 @@ public class Pets {
         pet.setOldPosAndRot();
         goal = null;
         fall = 0;
+        yaw = headYaw = facing;
+        pitch = lookPitch = 0;
+        lookYaw = facing;
+        watching = false;
+        lookTime = 0;
     }
 
     private static void move(Minecraft mc, Kind wanted) {
@@ -130,16 +141,13 @@ public class Pets {
         double dx = 0, dz = 0, speed = 0;
         if (goal != null) {
             double gx = goal.x - pet.getX(), gz = goal.z - pet.getZ(), distance = Math.hypot(gx, gz);
-            if (distance > (following ? 2.0 : 0.4)) {
+            if (distance > (following ? 2.0 + pet.getBbWidth() / 2 : 0.4)) {
                 speed = following ? Math.min(p.isSprinting() ? 0.36 : 0.26, 0.08 + distance * 0.03) : 0.09;
                 dx = gx / distance * speed;
                 dz = gz / distance * speed;
                 yaw = Mth.rotLerp(0.35f, yaw, (float) Math.toDegrees(Math.atan2(-gx, gz)));
             } else if (!following) goal = null;
         }
-        if (speed == 0)
-            yaw = Mth.rotLerp(0.1f, yaw, (float) Math.toDegrees(Math.atan2(-(p.getX() - pet.getX()), p.getZ() - pet.getZ())));
-
         if (wanted.flies()) fall = Mth.clamp((p.getY() + 1.2 - pet.getY()) * 0.12, -0.25, 0.25);
         else {
             fall = Math.max(-1.0, fall - 0.08);
@@ -148,11 +156,39 @@ public class Pets {
         pet.setOldPosAndRot();
         pet.move(MoverType.SELF, new Vec3(dx, fall, dz));
         if (!wanted.flies() && pet.onGround()) fall = 0;
-        if (!wanted.flies() && speed > 0 && pet.horizontalCollision && pet.onGround()) fall = 0.42;
+        if (!wanted.flies() && speed > 0 && pet.horizontalCollision && pet.onGround()) fall = 0.5; // ok. 1,3 bloku w górę
 
+        look(p, speed > 0);
         pet.setYRot(yaw);
+        pet.setXRot(pitch);
         pet.setYBodyRot(yaw);
-        pet.setYHeadRot(yaw);
+        pet.setYHeadRot(headYaw);
         pet.walkAnimation.update((float) Math.min(1.0, speed * 6), 0.4f, 1f);
+    }
+
+    /** Co chwilę: patrzy na gracza, w bok albo przed siebie. Gdy stoi, czasem się obraca. */
+    private static void look(Entity p, boolean walking) {
+        if (--lookTime <= 0) {
+            lookTime = 30 + RANDOM.nextInt(70);
+            int choice = RANDOM.nextInt(4);
+            watching = choice == 0;
+            lookYaw = choice == 1 ? yaw + RANDOM.nextInt(141) - 70 : yaw;
+            lookPitch = choice == 1 ? RANDOM.nextInt(41) - 20 : 0;
+            if (choice == 2 && !walking) lookYaw = yaw + RANDOM.nextInt(361) - 180;
+        }
+        float targetYaw = walking ? yaw : lookYaw, targetPitch = lookPitch;
+        if (watching) {
+            double x = p.getX() - pet.getX(), z = p.getZ() - pet.getZ();
+            targetYaw = (float) Math.toDegrees(Math.atan2(-x, z));
+            targetPitch = (float) -Math.toDegrees(Math.atan2(p.getEyeY() - pet.getEyeY(), Math.hypot(x, z)));
+        }
+        // w marszu patrzy przed siebie, na gracza tylko zerka
+        if (walking) targetYaw = yaw + Mth.clamp(Mth.wrapDegrees(targetYaw - yaw), -40f, 40f);
+        headYaw = Mth.rotLerp(0.25f, headYaw, targetYaw);
+        pitch = Mth.lerp(0.25f, pitch, Mth.clamp(targetPitch, -35f, 35f));
+        // tułów dokręca się za głową
+        float diff = Mth.wrapDegrees(headYaw - yaw);
+        if (!walking && Math.abs(diff) > 45) yaw += (diff - Math.copySign(45, diff)) * 0.3f;
+        headYaw = yaw + Mth.clamp(Mth.wrapDegrees(headYaw - yaw), -70f, 70f);
     }
 }
