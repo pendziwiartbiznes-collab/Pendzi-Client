@@ -8,8 +8,6 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -20,11 +18,6 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
 /** Rysuje kosmetyki na graczu i peta chodzącego za nim. */
@@ -33,20 +26,13 @@ class Render3D {
     private static boolean whiteReady;
     private static Vec3 pet, petBefore;
     private static float petYaw, walk;
-    // poprzednie wartości, żeby rysować płynnie między tickami
-    private static float yawBefore, walkBefore, swingNow, swingBefore, lookNow, lookBefore;
-    private static double shownY, shownBefore, speedNow;
     private static boolean moving;
-    private static double fall, goalAngle, goalRadius = 2;
-    private static int goalTimer, stuck;
-    private static net.minecraft.world.level.Level petLevel;
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void register() {
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof AvatarRenderer) helper.register(new Layer((AvatarRenderer) entityRenderer));
         });
-        WorldRenderEvents.BEFORE_TRANSLUCENT.register(Render3D::drawPet);
     }
 
     private static class Layer extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -138,7 +124,7 @@ class Render3D {
                     q[9 + k] = p[k] + top * a1 + side * d0;
                 }
                 int noise = Math.floorMod(seed * 31 + i * 17 + j * 53, 7);
-                float factor = (1.08f - 0.2f * d0) * (0.97f + noise * 0.01f);
+                float factor = (1.08f - 0.2f * d0) * (0.94f + noise * 0.02f);
                 quad(b, entry, shade(color, factor), light, 1, q, 0, 0, 1, 1);
             }
     }
@@ -177,236 +163,7 @@ class Render3D {
             }
     }
 
-    /** Na jakiej wysokości pet może stanąć w punkcie (x, z). NaN = ściana, nie da się tam wejść. */
-    private static double ground(Level level, double x, double z, double from) {
-        double limit = from + 1.25;
-        for (int y = Mth.floor(limit); y >= Mth.floor(from) - 12; y--) {
-            BlockPos pos = BlockPos.containing(x, y, z);
-            var shape = level.getBlockState(pos).getCollisionShape(level, pos);
-            double top;
-            if (!shape.isEmpty()) top = y + shape.max(Direction.Axis.Y);
-            else if (!level.getFluidState(pos).isEmpty()) top = y + 0.85;
-            else continue;
-            if (top > limit) {
-                // za wysoko: albo ściana, albo sufit nad głową
-                if (!shape.isEmpty() && y + shape.min(Direction.Axis.Y) < from + 0.8) return Double.NaN;
-                continue;
-            }
-            // czy nad tym miejscem jest luz na peta
-            BlockPos head = BlockPos.containing(x, top + 0.5, z);
-            var above = level.getBlockState(head).getCollisionShape(level, head);
-            if (!above.isEmpty() && head.getY() + above.min(Direction.Axis.Y) < top + 0.6
-                    && head.getY() + above.max(Direction.Axis.Y) > top + 0.1) return Double.NaN;
-            return top;
-        }
-        return from - 12;
-    }
-
-    private static boolean flies(String id) {
-        return java.util.Set.of("smok", "duszek", "sowa", "pszczolka", "nietoperek", "feniksik", "ufo").contains(id);
-    }
-
-    private static void spawn(Player p) {
-        pet = p.position();
-        petBefore = pet;
-        fall = 0;
-        stuck = 0;
-        speedNow = 0;
-        shownY = shownBefore = p.getY();
-        moving = false;
-    }
-
-    /** Pet chodzi po terenie i trzyma się blisko gracza, ale raz bliżej, raz dalej. */
     static void tick(Minecraft mc) {
-        var p = mc.player;
-        if (p == null || !Models.PETS.containsKey(PendziClient.config.pet)) {
-            pet = null;
-            return;
-        }
-        Level level = p.level();
-        if (pet == null || level != petLevel || pet.distanceTo(p.position()) > 16) {
-            petLevel = level;
-            spawn(p);
-            return;
-        }
-        petBefore = pet;
-        yawBefore = petYaw;
-        walkBefore = walk;
-        swingBefore = swingNow;
-        lookBefore = lookNow;
-        shownBefore = shownY;
-
-        // co kilka sekund nowe ulubione miejsce obok gracza
-        if (--goalTimer <= 0) {
-            goalTimer = 40 + (int) (Math.random() * 100);
-            goalAngle = Math.random() * Math.PI * 2;
-            goalRadius = 1.3 + Math.random() * 3;
-        }
-        double gx = p.getX() + Math.cos(goalAngle) * goalRadius;
-        double gz = p.getZ() + Math.sin(goalAngle) * goalRadius;
-        double dx = gx - pet.x, dz = gz - pet.z;
-        double distance = Math.sqrt(dx * dx + dz * dz);
-        double toPlayer = Math.sqrt(Mth.square(p.getX() - pet.x) + Mth.square(p.getZ() - pet.z));
-        // histereza, żeby nie drgał w miejscu
-        moving = distance > (moving ? 0.3 : 1.0);
-
-        boolean flying = flies(PendziClient.config.pet);
-        double x = pet.x, y = pet.y, z = pet.z;
-        double speed = moving ? Math.min(0.42, 0.06 + Math.max(0, toPlayer - 2) * 0.08) : 0;
-        // łagodne ruszanie i hamowanie
-        speedNow += (Math.min(speed, distance) - speedNow) * 0.3;
-        speed = speedNow;
-        boolean blocked = false;
-        if (speed > 0.01) {
-            double direct = Math.atan2(dz, dx);
-            blocked = true;
-            // jak przed nim ściana, próbuje ją obejść
-            for (double turn : new double[]{0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9}) {
-                double cx = Math.cos(direct + turn), cz = Math.sin(direct + turn);
-                double ahead = ground(level, x + cx * (speed + 0.3), z + cz * (speed + 0.3), y);
-                double next = ground(level, x + cx * speed, z + cz * speed, y);
-                if (Double.isNaN(ahead) || Double.isNaN(next)) continue;
-                double step = Math.max(ahead, next);
-                if (!flying && step > y + 0.6 && fall == 0) fall = 0.42; // skok na blok
-                if (flying || step <= y + 0.6) {
-                    x += cx * speed;
-                    z += cz * speed;
-                }
-                petYaw = Mth.rotLerp(0.4f, petYaw, (float) Math.toDegrees(Math.atan2(-cx, cz)));
-                blocked = false;
-                break;
-            }
-        } else if (toPlayer > 0.3) {
-            // stoi i patrzy na Ciebie
-            petYaw = Mth.rotLerp(0.15f, petYaw, (float) Math.toDegrees(Math.atan2(pet.x - p.getX(), p.getZ() - pet.z)));
-        }
-
-        double floor = ground(level, x, z, y);
-        if (flying) {
-            double want = Double.isNaN(floor) || blocked ? y + 1 : Math.max(floor, p.getY());
-            y = Mth.lerp(0.2, y, want);
-            fall = 0;
-        } else {
-            if (Double.isNaN(floor)) floor = y;
-            y += fall;
-            if (y <= floor + 0.05) {
-                // schody i półbloki wchodzi od razu, render i tak to wygładza
-                y = floor;
-                fall = Math.max(0, fall - 0.08);
-            } else fall = Math.max(-0.8, (fall - 0.08) * 0.98);
-        }
-        pet = new Vec3(x, y, z);
-
-        // zablokował się albo został daleko pod lub nad graczem
-        boolean lost = toPlayer > 6 || p.onGround() && Math.abs(p.getY() - y) > 4;
-        stuck = lost ? stuck + 1 : 0;
-        if (stuck > 80) spawn(p);
-        walk += (float) Math.min(0.55, speed * 2.4);
-        swingNow += ((float) Math.min(1, speed / 0.18) - swingNow) * 0.25f;
-        shownY += (pet.y - shownY) * 0.55;
-        // głowa patrzy na gracza, o ile nie musiałaby się za bardzo wykręcić
-        float toOwner = (float) Math.toDegrees(Math.atan2(pet.x - p.getX(), p.getZ() - pet.z));
-        float want = Mth.clamp(Mth.wrapDegrees(toOwner - petYaw), -50, 50);
-        lookNow += (want - lookNow) * 0.12f;
-    }
-
-    private static void drawPet(WorldRenderContext context) {
-        Minecraft mc = Minecraft.getInstance();
-        Models.Item model = Models.PETS.get(PendziClient.config.pet);
-        if (model == null || pet == null || mc.player == null || mc.player.isInvisible() || mc.player.isSpectator()) return;
-        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        float time = mc.player.tickCount + partial;
-        Vec3 pos = petBefore.lerp(pet, partial);
-        double height = Mth.lerp(partial, shownBefore, shownY);
-        Vec3 camera = context.worldState().cameraRenderState.pos;
-        boolean flying = flies(model.id());
-        boolean hops = model.id().equals("zabka") || model.id().equals("krolik") || model.id().equals("grzybek");
-        float swing = Mth.lerp(partial, swingBefore, swingNow);
-        float phase = Mth.lerp(partial, walkBefore, walk) * 1.4f;
-        float yaw = Mth.rotLerp(partial, yawBefore, petYaw);
-        float look = Mth.lerp(partial, lookBefore, lookNow) + Mth.sin(time * 0.045f) * 9 * (1 - swing);
-        double bob = flying ? 0.55 + Math.sin(time * 0.12) * 0.1
-                : Math.abs(Mth.sin(hops ? phase * 0.5f : phase)) * (hops ? 0.22 : 0.035) * swing;
-
-        BlockPos at = BlockPos.containing(pos.x, height + 0.5, pos.z);
-        Level level = mc.player.level();
-        int light = level.getBrightness(LightLayer.BLOCK, at) << 4 | level.getBrightness(LightLayer.SKY, at) << 20;
-
-        float earBase = 99, neckY = 99, neckZ = 99;
-        for (Models.Cube c : model.cubes()) {
-            if (c.anim() == Models.EAR) earBase = Math.min(earBase, c.y());
-            if (c.anim() == Models.PET_HEAD) {
-                neckY = Math.min(neckY, c.y() + 1);
-                neckZ = Math.min(neckZ, c.z() + 2);
-            }
-        }
-        boolean blink = time % 83 < 3.5f;
-
-        PoseStack pose = context.matrices();
-        Identifier texture = model.texture() == null ? white() : Identifier.withDefaultNamespace(model.texture());
-        VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.entityCutoutNoCull(texture));
-        pose.pushPose();
-        pose.translate(pos.x - camera.x, height - camera.y + bob, pos.z - camera.z);
-        pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-        pose.scale(model.scale(), model.scale(), model.scale());
-        if (flying) pose.mulPose(Axis.XP.rotationDegrees(12 * swing)); // pochyla się w locie
-        else if (hops) pose.mulPose(Axis.XP.rotationDegrees(-Mth.cos(phase * 0.5f) * 10 * swing));
-        // oddychanie
-        pose.scale(1, 1 + Mth.sin(time * 0.11f) * 0.018f * (1 - swing), 1);
-
-        int seed = 0;
-        for (Models.Cube c : model.cubes()) {
-            seed += 7;
-            int anim = c.anim();
-            pose.pushPose();
-            if (neckY < 99 && (anim == Models.PET_HEAD || anim == Models.EYE || anim == Models.EAR)) {
-                pose.translate(0, neckY / 16, neckZ / 16);
-                pose.mulPose(Axis.YP.rotationDegrees(-look));
-                pose.mulPose(Axis.XP.rotationDegrees(Mth.sin(time * 0.07f) * 3 + Mth.sin(phase * 2) * 4 * swing));
-                pose.translate(0, -neckY / 16, -neckZ / 16);
-            }
-            switch (anim) {
-                case Models.LEG_A, Models.LEG_B -> {
-                    float z = (c.z() + c.d() / 2) / 16;
-                    float hip = 2.6f / 16;
-                    if (model.texture() != null) hip = (c.y() + c.h()) / 16;
-                    float angle = Mth.sin(phase) * 34 * swing;
-                    pose.translate(0, hip, z);
-                    pose.mulPose(Axis.XP.rotationDegrees(anim == Models.LEG_A ? angle : -angle));
-                    pose.translate(0, -hip, -z);
-                }
-                case Models.TAIL -> {
-                    pose.translate(0, 5 / 16f, -4 / 16f);
-                    pose.mulPose(Axis.YP.rotationDegrees(Mth.sin(time * 0.3f) * (22 - 10 * swing)));
-                    pose.translate(0, -5 / 16f, 4 / 16f);
-                }
-                case Models.EAR -> {
-                    float x = (c.x() + c.w() / 2) / 16;
-                    float twitch = time % 97 < 8 ? Mth.sin(time % 97 * 0.8f) * 9 : 0;
-                    pose.translate(x, earBase / 16, 0);
-                    pose.mulPose(Axis.XP.rotationDegrees(-18 * swing + twitch));
-                    pose.translate(-x, -earBase / 16, 0);
-                }
-                case Models.EYE -> {
-                    if (blink) {
-                        float mid = (c.y() + c.h() / 2) / 16;
-                        pose.translate(0, mid, 0);
-                        pose.scale(1, 0.15f, 1);
-                        pose.translate(0, -mid, 0);
-                    }
-                }
-                case Models.WING_L, Models.WING_R -> {
-                    float side = anim == Models.WING_L ? 1 : -1;
-                    float speed = model.id().equals("pszczolka") ? 1.9f : 0.55f;
-                    pose.translate(side * 2 / 16f, c.y() / 16, 0);
-                    pose.mulPose(Axis.ZP.rotationDegrees(side * Mth.sin(time * speed) * 32));
-                    pose.translate(-side * 2 / 16f, -c.y() / 16, 0);
-                }
-                default -> {}
-            }
-            box(buffer, pose.last(), c, light, seed, model);
-            pose.popPose();
-        }
-        pose.popPose();
+        Pets.tick(mc);
     }
 }

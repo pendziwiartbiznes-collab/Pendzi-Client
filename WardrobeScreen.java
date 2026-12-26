@@ -2,6 +2,8 @@ package pl.pendzi.client;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -25,14 +27,23 @@ class WardrobeScreen extends Screen {
     private final Screen parent;
     private int tab, page;
     private boolean back = true;
-    private float yaw = 205;
-    private boolean turning;
     private String message = "Przeciągnij PNG 64x64 albo kliknij Wgraj";
 
     WardrobeScreen(Screen parent, int tab) {
         super(Component.literal("Kosmetyki"));
         this.parent = parent;
         this.tab = tab;
+    }
+
+    private EditBox nameBox;
+
+    @Override
+    protected void init() {
+        nameBox = new EditBox(font, left() + 150, top() + h() - 26, 96, 18, Component.literal("Imię peta"));
+        nameBox.setMaxLength(20);
+        nameBox.setValue(PendziClient.config.petName);
+        nameBox.setResponder(value -> PendziClient.config.petName = value);
+        addRenderableWidget(nameBox);
     }
 
     private int w() { return Math.min(460, width - 12); }
@@ -50,7 +61,7 @@ class WardrobeScreen extends Screen {
         if (tab == 0)
             for (String[] cape : CAPES) list.add(new Entry(cape[0], cape[1], cape[0].equals(c.cape)));
         else if (tab == 4)
-            for (Models.Item pet : Models.PETS.values()) list.add(new Entry(pet.id(), pet.name(), pet.id().equals(c.pet)));
+            Pets.ALL.forEach((id, pet) -> list.add(new Entry(id, pet.name(), id.equals(c.pet))));
         else if (tab == 5) {
             try {
                 Files.createDirectories(SkinScreen.DIR);
@@ -63,8 +74,8 @@ class WardrobeScreen extends Screen {
             }
         } else
             for (Models.Item item : Models.ITEMS.values()) {
-                boolean fits = tab == 1 ? item.slot().equals("wings") : tab == 2 ? item.slot().equals("head") || item.slot().equals("face")
-                        : !item.slot().equals("wings") && !item.slot().equals("head") && !item.slot().equals("face");
+                boolean fits = tab == 1 ? item.slot().equals("wings") : tab == 2 ? item.slot().equals("head")
+                        : !item.slot().equals("wings") && !item.slot().equals("head");
                 if (fits) list.add(new Entry(item.id(), item.name(), item.id().equals(c.worn.get(item.slot()))));
             }
         return list;
@@ -79,14 +90,9 @@ class WardrobeScreen extends Screen {
             Models.Item item = Models.ITEMS.get(e.id());
             if (e.on()) c.worn.remove(item.slot());
             else c.worn.put(item.slot(), item.id());
-            look(item.slot().equals("wings") || item.slot().equals("back"));
+            back = item.slot().equals("wings") || item.slot().equals("back");
         }
         c.save();
-    }
-
-    private void look(boolean fromBack) {
-        back = fromBack;
-        yaw = back ? 205 : 25;
     }
 
     private void clear() {
@@ -142,7 +148,6 @@ class WardrobeScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
         Config c = PendziClient.config;
         int x = left(), y = top();
         Ui.panel(g, x, y, w(), h(), Ui.BG);
@@ -178,10 +183,13 @@ class WardrobeScreen extends Screen {
                     g.blit(RenderPipelines.GUI_TEXTURED, skin, 0, 0, 8f, 8f, 8, 8, 64, 64);
                     g.pose().popMatrix();
                 }
-            } else {
-                Models.Item item = tab == 4 ? Models.PETS.get(e.id()) : Models.ITEMS.get(e.id());
-                Cosmetics3D.icon(g, item, mid, cy + 26, 40);
-            }
+            } else if (tab == 4) {
+                g.pose().pushMatrix();
+                g.pose().translate(mid - 16, cy + 10);
+                g.pose().scale(2, 2);
+                g.renderItem(new ItemStack(Pets.ALL.get(e.id()).egg()), 0, 0);
+                g.pose().popMatrix();
+            } else Cosmetics3D.icon(g, Models.ITEMS.get(e.id()), mid, cy + 26, 40);
             float scale = Math.min(1f, (cardW() - 6f) / Math.max(1, font.width(e.name())));
             g.pose().pushMatrix();
             g.pose().translate(mid - font.width(e.name()) * scale / 2, cy + 52);
@@ -206,16 +214,20 @@ class WardrobeScreen extends Screen {
         Ui.panel(g, px, y + 34, 128, h() - 68, Ui.PANEL);
         float scale = Math.min(4.4f, (h() - 84) / 34f);
         g.enableScissor(px, y + 34, px + 128, y + h() - 34);
-        Cosmetics3D.preview(g, skinNow(), c.skinSlim && !c.skin.isEmpty(), px + 64, y + 34 + Math.round((h() - 68 - 32 * scale) / 2), scale, yaw);
+        Cosmetics3D.preview(g, skinNow(), c.skinSlim && !c.skin.isEmpty(), px + 64, y + 34 + Math.round((h() - 68 - 32 * scale) / 2), scale, back);
         g.disableScissor();
-        Models.Item pet = Models.PETS.get(c.pet);
-        if (pet != null) Cosmetics3D.icon(g, pet, px + 106, y + h() - 52, 26);
+        Pets.Kind pet = Pets.ALL.get(c.pet);
+        if (pet != null) g.renderItem(new ItemStack(pet.egg()), px + 106, y + h() - 52);
+        if (tab == 4) g.drawString(font, "Imię:", x + 124, by + 5, Ui.GREY, false);
+        nameBox.visible = tab == 4;
+        super.render(g, mouseX, mouseY, delta);
         button(g, back ? "Widok: tył" : "Widok: przód", px, by, 62, false, mouseX, mouseY);
         button(g, "Wróć", px + 66, by, 62, false, mouseX, mouseY);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
         double mx = event.x(), my = event.y();
         Config c = PendziClient.config;
         int x = left(), y = top(), by = y + h() - 26, px = x + listW() + 4;
@@ -224,13 +236,10 @@ class WardrobeScreen extends Screen {
             if (Ui.in(mx, my, x + 8 + i * tabW, y + 8, tabW - 4, 18)) {
                 tab = i;
                 page = 0;
-                if (i == 0 || i == 1) look(true);
-                if (i == 2 || i == 5) look(false);
+                if (i == 0 || i == 1) back = true;
+                if (i == 2 || i == 5) back = false;
                 return true;
             }
-        // złapanie postaci myszką
-        turning = event.button() == 0 && Ui.in(mx, my, px, y + 34, 128, h() - 68);
-        if (turning) return true;
         List<Entry> list = entries();
         int per = cols() * rows();
         for (int i = 0; i < per && page * per + i < list.size(); i++)
@@ -250,26 +259,15 @@ class WardrobeScreen extends Screen {
             if (tab == 0 && Ui.in(mx, my, x + 122, by, 100, 18)) c.capeShine = !c.capeShine;
         }
         if (list.size() > per && Ui.in(mx, my, x + listW() - 50, by, 46, 18)) page = (page + 1) % ((list.size() + per - 1) / per);
-        if (Ui.in(mx, my, px, by, 62, 18)) look(!back);
+        if (Ui.in(mx, my, px, by, 62, 18)) back = !back;
         if (Ui.in(mx, my, px + 66, by, 62, 18)) onClose();
         c.save();
         return true;
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (!turning) return super.mouseDragged(event, dragX, dragY);
-        yaw = (yaw + (float) dragX * 2) % 360;
-        return true;
+    public void onClose() {
+        PendziClient.config.save();
+        minecraft.setScreen(parent);
     }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        int per = cols() * rows(), pages = Math.max(1, (entries().size() + per - 1) / per);
-        page = Math.floorMod(page - (int) Math.signum(vertical), pages);
-        return true;
-    }
-
-    @Override
-    public void onClose() { minecraft.setScreen(parent); }
 }

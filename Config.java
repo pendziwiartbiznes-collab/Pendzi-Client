@@ -68,6 +68,7 @@ public class Config {
     public String pet = "";
     public boolean popups = true;
     public boolean wingFlap = false;
+    public String petName = "";
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
