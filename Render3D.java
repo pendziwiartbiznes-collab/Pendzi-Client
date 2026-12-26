@@ -30,11 +30,10 @@ class Render3D {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void register() {
-        // nowe kosmetyki (same modele są w BbData)
-        Models.ITEMS.put("misiek", new Models.Item("misiek", "Miś na ramieniu", "shoulder", java.util.List.of()));
-        // bez plecaków i reszty na plecy, rękawic i butów (skrzydła i peleryny zostają)
-        Models.ITEMS.values().removeIf(item -> item.slot().equals("back") || item.slot().equals("boots")
-                || item.slot().equals("gloves"));
+        // tylko najlepsze kosmetyki: skrzydła i kilka dodatków na głowę (peleryny są osobno)
+        var best = java.util.Set.of("korona", "rogi", "sluchawki", "uszy", "aureola");
+        Models.ITEMS.values().removeIf(item -> item.slot().equals("wings")
+                ? item.id().equals("nietoperz") : !best.contains(item.id()));
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof AvatarRenderer) helper.register(new Layer((AvatarRenderer) entityRenderer));
         });
