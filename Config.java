@@ -67,6 +67,7 @@ public class Config {
     public java.util.Map<String, String> worn = new java.util.HashMap<>();
     public String pet = "";
     public boolean popups = true;
+    public boolean wingFlap = false;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;

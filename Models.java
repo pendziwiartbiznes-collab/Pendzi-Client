@@ -10,8 +10,18 @@ import java.util.Map;
  * Kosmetyki: układ modelu gracza (y w dół, 0 to szyja, plecy to +z). Pety: y w górę, przód to +z.
  */
 class Models {
-    record Cube(float x, float y, float z, float w, float h, float d, int color, int anim) {}
-    record Item(String id, String name, String slot, List<Cube> cubes) {}
+    record Cube(float x, float y, float z, float w, float h, float d, int color, int anim, int u, int v) {
+        Cube(float x, float y, float z, float w, float h, float d, int color, int anim) {
+            this(x, y, z, w, h, d, color, anim, 0, 0);
+        }
+    }
+
+    /** texture != null to mini-mob z teksturą z gry, wtedy scale zmniejsza cały model. */
+    record Item(String id, String name, String slot, List<Cube> cubes, String texture, int tw, int th, float scale) {
+        Item(String id, String name, String slot, List<Cube> cubes) {
+            this(id, name, slot, cubes, null, 16, 16, 1f);
+        }
+    }
 
     static final int STILL = 0, WING_L = 1, WING_R = 2, LEG_A = 3, LEG_B = 4, TAIL = 5;
     static final int HEAD = 0, BODY = 1, ARM_R = 2, ARM_L = 3, LEG_R = 4, LEG_L = 5;
@@ -40,64 +50,49 @@ class Models {
         ITEMS.put(id, new Item(id, name, slot, cubes));
     }
 
-    /** Skrzydło z mapy pikseli, odbite na obie strony. L = jasny, V = fiolet, D = ciemny, P = róż. */
-    private static List<Cube> wings(String... rows) {
+    /** Skrzydło z mapy z WingData, odbite na obie strony. Sąsiednie piksele łączymy w jeden klocek. */
+    private static List<Cube> wings(String[] rows) {
         List<Cube> list = new ArrayList<>();
-        for (int r = 0; r < rows.length; r++)
-            for (int i = 0; i < rows[r].length(); i++) {
-                int color = switch (rows[r].charAt(i)) {
-                    case 'L' -> LILAC;
+        for (int r = 0; r < rows.length; r++) {
+            int i = 0;
+            while (i < rows[r].length()) {
+                char key = rows[r].charAt(i);
+                int end = i + 1;
+                while (end < rows[r].length() && rows[r].charAt(end) == key) end++;
+                int color = switch (key) {
+                    case 'W' -> 0xFFFAF6FF;
+                    case 'L' -> 0xFFD8C4FF;
+                    case 'l' -> 0xFFB896FC;
                     case 'V' -> VIOLET;
+                    case 'v' -> 0xFF6D3CD6;
                     case 'D' -> DARK;
-                    case 'P' -> PINK;
                     case 'N' -> NIGHT;
-                    case 'W' -> WHITE;
+                    case 'P' -> 0xFFEC7ACC;
                     default -> 0;
                 };
-                if (color == 0) continue;
-                list.add(new Cube(1 + i, r - 5, 2.6f, 1, 1, 0.8f, color, WING_L));
-                list.add(new Cube(-2 - i, r - 5, 2.6f, 1, 1, 0.8f, color, WING_R));
+                if (color != 0) {
+                    float x = 1 + i * 0.5f, w = (end - i) * 0.5f, y = r * 0.5f - 6;
+                    list.add(new Cube(x, y, 2.6f, w, 0.5f, 0.7f, color, WING_L));
+                    list.add(new Cube(-x - w, y, 2.6f, w, 0.5f, 0.7f, color, WING_R));
+                }
+                i = end;
             }
+        }
         return list;
     }
 
+    private static Cube t(float x, float y, float z, float w, float h, float d, int u, int v, int anim) {
+        return new Cube(x, y, z, w, h, d, 0xFFFFFFFF, anim, u, v);
+    }
+
+    private static void mob(String id, String name, String path, int tw, int th, float scale, Cube... cubes) {
+        PETS.put(id, new Item(id, name, "pet", List.of(cubes), "textures/entity/" + path + ".png", tw, th, scale));
+    }
+
     static {
-        item("aniol", "Fioletowe anielskie", "wings", wings(
-                "..........WWW...",
-                "........WWLLLW..",
-                "......WWLLLLLLW.",
-                "....WWLLLVVLLLW.",
-                "..WWLLLVVVVVLLLW",
-                "WWLLLVVVVVDVVLLW",
-                "LLLVVVVDVVDVVVLL",
-                "VVVVDVVDVDD.VVVL",
-                ".VDDVVDD.VD..VVV",
-                ".DD.VDD..D....VV",
-                "....DD.........D",
-                "....D..........."));
-        item("smocze", "Smocze Pendzi", "wings", wings(
-                "............DD..",
-                ".........DDDVD..",
-                "......DDDVVVVD..",
-                "...DDDVVVDNVND..",
-                "DDDVVVDNNDNNVND.",
-                "VVDNNNDNNNDNNND.",
-                "DNNNNNNDNNDNNNND",
-                "DNNNNNNDNNNDN.ND",
-                "DNN.NNN.DN..D..D",
-                "D....N...D......"));
-        item("motyl", "Motyle", "wings", wings(
-                "......PPPP..",
-                "....PPVVVVP.",
-                "..PPVVLLVVVP",
-                ".PVVLWWLVVVP",
-                "PVVVLLLVVVP.",
-                ".PVVVVVVPP..",
-                "..PPVVVP....",
-                ".PVVLVVVP...",
-                ".PVLWLVP....",
-                "..PVVVP.....",
-                "...PPP......"));
+        item("aniol", "Fioletowe anielskie", "wings", wings(WingData.ANIOL));
+        item("smocze", "Smocze Pendzi", "wings", wings(WingData.SMOK));
+        item("motyl", "Motyle", "wings", wings(WingData.MOTYL));
 
         List<Cube> halo = new ArrayList<>();
         for (int i = 0; i < 24; i++) {
@@ -142,6 +137,27 @@ class Models {
                 c(-1.8f, 3, 3.3f, 1.2f, 6, 0.5f, WHITE), c(-0.6f, 3, 3.3f, 2.4f, 1.2f, 0.5f, WHITE),
                 c(1, 4.2f, 3.3f, 1.2f, 1.8f, 0.5f, WHITE), c(-0.6f, 6, 3.3f, 2.4f, 1.2f, 0.5f, WHITE)));
 
+        mob("warden", "Mini Warden", "warden/warden", 128, 128, 0.27f,
+                t(-9, 13, -7, 18, 21, 11, 0, 0, STILL), t(-8, 34, -5, 16, 16, 10, 0, 32, STILL),
+                t(-9, 0, -3, 6, 13, 6, 76, 48, LEG_A), t(3, 0, -3, 6, 13, 6, 76, 76, LEG_B),
+                t(-17, 6, -4, 8, 28, 8, 44, 50, LEG_B), t(9, 6, -4, 8, 28, 8, 0, 58, LEG_A),
+                t(-24, 46, 0, 16, 16, 0, 52, 32, STILL), t(8, 46, 0, 16, 16, 0, 58, 0, STILL));
+        mob("creeper", "Mini Creeper", "creeper/creeper", 64, 32, 0.45f,
+                t(-4, 18, -4, 8, 8, 8, 0, 0, STILL), t(-4, 6, -2, 8, 12, 4, 16, 16, STILL),
+                t(-4, 0, 2, 4, 6, 4, 0, 16, LEG_A), t(0, 0, 2, 4, 6, 4, 0, 16, LEG_B),
+                t(-4, 0, -6, 4, 6, 4, 0, 16, LEG_B), t(0, 0, -6, 4, 6, 4, 0, 16, LEG_A));
+        mob("enderman", "Mini Enderman", "enderman/enderman", 64, 32, 0.27f,
+                t(-4, 42, -4, 8, 8, 8, 0, 0, STILL), t(-4, 30, -2, 8, 12, 4, 32, 16, STILL),
+                t(-6, 12, -1, 2, 30, 2, 56, 0, LEG_B), t(4, 12, -1, 2, 30, 2, 56, 0, LEG_A),
+                t(-3, 0, -1, 2, 30, 2, 56, 0, LEG_A), t(1, 0, -1, 2, 30, 2, 56, 0, LEG_B));
+        mob("zombie", "Mini Zombie", "zombie/zombie", 64, 64, 0.38f,
+                t(-4, 24, -4, 8, 8, 8, 0, 0, STILL), t(-4, 12, -2, 8, 12, 4, 16, 16, STILL),
+                t(-8, 12, -2, 4, 12, 4, 40, 16, LEG_B), t(4, 12, -2, 4, 12, 4, 40, 16, LEG_A),
+                t(-4, 0, -2, 4, 12, 4, 0, 16, LEG_A), t(0, 0, -2, 4, 12, 4, 0, 16, LEG_B));
+        mob("szkielet", "Mini Szkielet", "skeleton/skeleton", 64, 32, 0.38f,
+                t(-4, 24, -4, 8, 8, 8, 0, 0, STILL), t(-4, 12, -2, 8, 12, 4, 16, 16, STILL),
+                t(-6, 12, -1, 2, 12, 2, 40, 16, LEG_B), t(4, 12, -1, 2, 12, 2, 40, 16, LEG_A),
+                t(-3, 0, -1, 2, 12, 2, 0, 16, LEG_A), t(1, 0, -1, 2, 12, 2, 0, 16, LEG_B));
         PETS.put("piesek", new Item("piesek", "Piesek", "pet", dog(VIOLET, LILAC, false)));
         PETS.put("kotek", new Item("kotek", "Kotek", "pet", dog(NIGHT, PINK, true)));
         PETS.put("smok", new Item("smok", "Smoczek", "pet", dragon()));

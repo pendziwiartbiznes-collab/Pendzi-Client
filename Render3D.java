@@ -3,6 +3,10 @@ package pl.pendzi.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -17,10 +21,11 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 
 /** Rysuje kosmetyki na graczu i peta chodzącego za nim. */
 class Render3D {
+    private static final Identifier WHITE = Identifier.fromNamespaceAndPath("pendzi", "white");
+    private static boolean whiteReady;
     private static Vec3 pet, petBefore;
     private static float petYaw, walk;
     private static boolean moving;
@@ -53,8 +58,6 @@ class Render3D {
                     pose.pushPose();
                     parts[i].translateAndRotate(pose);
                     pose.translate(-pivot[0] / 16, -pivot[1] / 16, -pivot[2] / 16);
-                    if (item.slot().equals("head") && item.id().equals("aureola"))
-                        pose.translate(0, Mth.sin(time * 0.08f) * 0.03f, 0);
                     for (int anim = 0; anim <= Models.WING_R; anim++) {
                         int group = anim;
                         var some = cubes.stream().filter(c -> c.anim() == group).toList();
@@ -62,13 +65,13 @@ class Render3D {
                         pose.pushPose();
                         if (anim != Models.STILL) {
                             float side = anim == Models.WING_L ? 1 : -1;
-                            float angle = 24 + Mth.sin(time * 0.12f) * 16;
+                            float angle = PendziClient.config.wingFlap ? 24 + Mth.sin(time * 0.12f) * 16 : 18;
                             pose.translate(side / 16f, 0, 2.6f / 16);
                             pose.mulPose(Axis.YP.rotationDegrees(-side * angle));
                             pose.translate(-side / 16f, 0, -2.6f / 16);
                         }
-                        collector.submitCustomGeometry(pose, RenderTypes.debugFilledBox(), (entry, buffer) -> {
-                            for (Models.Cube c : some) box(buffer, entry.pose(), c);
+                        collector.submitCustomGeometry(pose, RenderTypes.entityCutoutNoCull(white()), (entry, buffer) -> {
+                            for (Models.Cube c : some) box(buffer, entry, c, light, -1, null);
                         });
                         pose.popPose();
                     }
@@ -78,24 +81,89 @@ class Render3D {
         }
     }
 
-    private static void face(VertexConsumer b, Matrix4f m, int color, float shade, float... v) {
-        int r = (int) ((color >> 16 & 255) * shade), g = (int) ((color >> 8 & 255) * shade), bl = (int) ((color & 255) * shade);
-        int argb = 0xFF000000 | r << 16 | g << 8 | bl;
-        for (int i = 0; i < 4; i++) b.addVertex(m, v[i * 3], v[i * 3 + 1], v[i * 3 + 2]).setColor(argb);
-        // druga strona, żeby ściana nie znikała
-        for (int i = 3; i >= 0; i--) b.addVertex(m, v[i * 3], v[i * 3 + 1], v[i * 3 + 2]).setColor(argb);
+    /** Biała tekstura, którą barwimy kolorem wierzchołków. */
+    private static Identifier white() {
+        if (!whiteReady) {
+            NativeImage image = new NativeImage(4, 4, false);
+            for (int x = 0; x < 4; x++)
+                for (int y = 0; y < 4; y++) image.setPixel(x, y, 0xFFFFFFFF);
+            Minecraft.getInstance().getTextureManager()
+                    .register(WHITE, new DynamicTexture(() -> "pendzi_white", image));
+            whiteReady = true;
+        }
+        return WHITE;
     }
 
-    private static void box(VertexConsumer b, Matrix4f m, Models.Cube c) {
+    private static int shade(int color, float factor) {
+        int r = Math.min(255, (int) ((color >> 16 & 255) * factor));
+        int g = Math.min(255, (int) ((color >> 8 & 255) * factor));
+        int b = Math.min(255, (int) ((color & 255) * factor));
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /** Rogi ściany w kolejności: lewy górny, lewy dolny, prawy dolny, prawy górny. */
+    private static void quad(VertexConsumer b, PoseStack.Pose entry, int argb, int light, float ny,
+                             float[] p, float u0, float v0, float u1, float v1) {
+        float[] u = {u0, u0, u1, u1}, v = {v0, v1, v1, v0};
+        for (int i = 0; i < 4; i++)
+            b.addVertex(entry.pose(), p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).setColor(argb).setUv(u[i], v[i])
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(entry, 0, ny, 0);
+    }
+
+    /** Ściana z kafelkami o lekko różnych odcieniach, żeby pet wyglądał jak pikselowa tekstura. */
+    private static void tiles(VertexConsumer b, PoseStack.Pose entry, int color, int light, float[] p, int seed) {
+        int across = Math.max(1, Math.round(16 * Math.abs(p[9] - p[0]) + 16 * Math.abs(p[11] - p[2])));
+        int down = Math.max(1, Math.round(16 * Math.abs(p[4] - p[1]) + 16 * Math.abs(p[5] - p[2])));
+        for (int i = 0; i < across; i++)
+            for (int j = 0; j < down; j++) {
+                float a0 = (float) i / across, a1 = (float) (i + 1) / across;
+                float d0 = (float) j / down, d1 = (float) (j + 1) / down;
+                float[] q = new float[12];
+                for (int k = 0; k < 3; k++) {
+                    float top = p[9 + k] - p[k], side = p[3 + k] - p[k];
+                    q[k] = p[k] + top * a0 + side * d0;
+                    q[3 + k] = p[k] + top * a0 + side * d1;
+                    q[6 + k] = p[k] + top * a1 + side * d1;
+                    q[9 + k] = p[k] + top * a1 + side * d0;
+                }
+                int noise = Math.floorMod(seed * 31 + i * 17 + j * 53, 7);
+                float factor = (1.08f - 0.2f * d0) * (0.94f + noise * 0.02f);
+                quad(b, entry, shade(color, factor), light, 1, q, 0, 0, 1, 1);
+            }
+    }
+
+    /** model == null: kosmetyk na graczu (y w dół). Inaczej pet (y w górę). */
+    private static void box(VertexConsumer b, PoseStack.Pose entry, Models.Cube c, int light, int seed, Models.Item model) {
         float x = c.x() / 16, y = c.y() / 16, z = c.z() / 16;
         float X = x + c.w() / 16, Y = y + c.h() / 16, Z = z + c.d() / 16;
-        int color = c.color();
-        face(b, m, color, 1f, x, y, z, X, y, z, X, y, Z, x, y, Z);
-        face(b, m, color, 0.62f, x, Y, z, x, Y, Z, X, Y, Z, X, Y, z);
-        face(b, m, color, 0.86f, x, y, z, x, Y, z, X, Y, z, X, y, z);
-        face(b, m, color, 0.82f, x, y, Z, X, y, Z, X, Y, Z, x, Y, Z);
-        face(b, m, color, 0.72f, x, y, z, x, y, Z, x, Y, Z, x, Y, z);
-        face(b, m, color, 0.72f, X, y, z, X, Y, z, X, Y, Z, X, y, Z);
+        boolean onPet = model != null;
+        // w układzie gracza góra to mniejsze y
+        float up = onPet ? Y : y, down = onPet ? y : Y;
+        float[][] faces = {
+                {x, up, Z, x, down, Z, X, down, Z, X, up, Z},
+                {X, up, z, X, down, z, x, down, z, x, up, z},
+                {x, up, z, x, down, z, x, down, Z, x, up, Z},
+                {X, up, Z, X, down, Z, X, down, z, X, up, z},
+                {x, up, z, x, up, Z, X, up, Z, X, up, z},
+                {x, down, Z, x, down, z, X, down, z, X, down, Z}};
+        float[] light3d = {0.92f, 0.82f, 0.72f, 0.72f, 1.05f, 0.55f};
+        if (onPet && model.texture() != null) {
+            float u = c.u(), v = c.v(), w = c.w(), h = c.h(), d = c.d(), tw = model.tw(), th = model.th();
+            float[][] uv = {
+                    {u + d, v + d, w, h}, {u + d + w + d, v + d, w, h}, {u, v + d, d, h},
+                    {u + d + w, v + d, d, h}, {u + d, v, w, d}, {u + d + w, v, w, d}};
+            for (int i = 0; i < 6; i++) {
+                if (d == 0 && i > 1) break;
+                float[] r = uv[i];
+                quad(b, entry, shade(0xFFFFFFFF, Math.min(1f, light3d[i] + 0.08f)), light, 1, faces[i],
+                        r[0] / tw, r[1] / th, (r[0] + r[2]) / tw, (r[1] + r[3]) / th);
+            }
+        } else
+            for (int i = 0; i < 6; i++) {
+                int color = shade(c.color(), light3d[i]);
+                if (onPet) tiles(b, entry, color, light, faces[i], seed + i);
+                else quad(b, entry, color, light, -1, faces[i], 0, 0, 1, 1);
+            }
     }
 
     /** Pet idzie za graczem jak pies: rusza, gdy się oddalisz, i staje obok. */
@@ -134,19 +202,23 @@ class Render3D {
         boolean flying = model.id().equals("smok") || model.id().equals("duszek");
         double hover = flying ? 0.55 + Math.sin(time * 0.12) * 0.1 : 0;
         PoseStack pose = context.matrices();
-        VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
+        Identifier texture = model.texture() == null ? white() : Identifier.withDefaultNamespace(model.texture());
+        VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.entityCutoutNoCull(texture));
         pose.pushPose();
         pose.translate(pos.x - camera.x, pos.y - camera.y + hover, pos.z - camera.z);
         pose.mulPose(Axis.YP.rotationDegrees(-petYaw));
+        pose.scale(model.scale(), model.scale(), model.scale());
+        int seed = 0;
         for (Models.Cube c : model.cubes()) {
             pose.pushPose();
             float swing = moving ? Mth.sin(walk * 1.4f) * 32 : 0;
             switch (c.anim()) {
                 case Models.LEG_A, Models.LEG_B -> {
                     float z = (c.z() + c.d() / 2) / 16;
-                    pose.translate(0, 3 / 16f, z);
+                    float top = (c.y() + c.h()) / 16;
+                    pose.translate(0, top, z);
                     pose.mulPose(Axis.XP.rotationDegrees(c.anim() == Models.LEG_A ? swing : -swing));
-                    pose.translate(0, -3 / 16f, -z);
+                    pose.translate(0, -top, -z);
                 }
                 case Models.TAIL -> {
                     pose.translate(0, 6 / 16f, -4.6f / 16);
@@ -161,7 +233,7 @@ class Render3D {
                 }
                 default -> {}
             }
-            box(buffer, pose.last().pose(), c);
+            box(buffer, pose.last(), c, 0xF000F0, seed += 7, model);
             pose.popPose();
         }
         pose.popPose();

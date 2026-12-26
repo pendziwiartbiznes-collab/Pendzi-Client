@@ -175,7 +175,7 @@ public class MenuScreen extends Screen {
         if (!pause)
             g.drawCenteredString(font, "Right Shift w grze otwiera mody", width / 2, height - 12, 0xFF6B6B75);
 
-        g.drawString(font, "Pendzi Client 5.0", 8, height - 12, 0xFFB794F6, false);
+        g.drawString(font, "Pendzi Client 5.1", 8, height - 12, 0xFFB794F6, false);
 
         // Twoja postać ze skinem i kosmetykami obok kafli
         if (!pause && width >= 420) {

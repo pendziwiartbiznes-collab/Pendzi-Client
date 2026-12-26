@@ -27,7 +27,7 @@ class Cosmetics3D {
     /** cx to środek postaci, top to czubek głowy, scale to piksele ekranu na piksel skina. */
     static void preview(GuiGraphics g, Identifier texture, boolean slim, int cx, int top, float scale, boolean back) {
         Config c = PendziClient.config;
-        float flap = (float) Math.cos(Math.toRadians(24 + Math.sin(System.currentTimeMillis() / 420.0) * 16));
+        float flap = (float) Math.cos(Math.toRadians(c.wingFlap ? 24 + Math.sin(System.currentTimeMillis() / 420.0) * 16 : 18));
         List<Flat> behind = new ArrayList<>(), front = new ArrayList<>();
         for (Models.Item item : worn())
             for (Models.Cube q : item.cubes()) {
@@ -106,6 +106,16 @@ class Cosmetics3D {
         g.pose().translate(cx, cy);
         g.pose().scale(scale / 4, scale / 4);
         g.pose().translate(-(minX + maxX) * 2, -(minY + maxY) * 2);
+        if (item.texture() != null) {
+            Identifier texture = Identifier.withDefaultNamespace(item.texture());
+            g.pose().scale(4, 4);
+            sorted.sort(Comparator.comparingDouble(q -> q.z() + q.d() / 2));
+            for (Models.Cube q : sorted)
+                g.blit(RenderPipelines.GUI_TEXTURED, texture, Math.round(q.x()), Math.round(-q.y() - q.h()),
+                        q.u() + q.d(), q.v() + q.d(), Math.round(q.w()), Math.round(q.h()), item.tw(), item.th());
+            g.pose().popMatrix();
+            return;
+        }
         for (Models.Cube q : sorted) {
             float y = pet ? -q.y() - q.h() : q.y();
             g.fill(Math.round(q.x() * 4), Math.round(y * 4), Math.round((q.x() + q.w()) * 4), Math.round((y + q.h()) * 4), q.color());

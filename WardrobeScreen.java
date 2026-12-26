@@ -190,6 +190,7 @@ class WardrobeScreen extends Screen {
             button(g, c.skinSlim ? "Ręce cienkie" : "Ręce zwykłe", x + 112, by, 80, false, mouseX, mouseY);
         } else {
             button(g, "Zdejmij wszystko", x + 8, by, 110, false, mouseX, mouseY);
+            if (tab == 1) button(g, "Machanie: " + (c.wingFlap ? "tak" : "nie"), x + 122, by, 100, c.wingFlap, mouseX, mouseY);
             if (tab == 0) button(g, "Animacja: " + (c.capeShine ? "tak" : "nie"), x + 122, by, 100, c.capeShine, mouseX, mouseY);
         }
         if (pages > 1) button(g, (page + 1) + "/" + pages + " >", x + listW() - 50, by, 46, false, mouseX, mouseY);
@@ -235,6 +236,7 @@ class WardrobeScreen extends Screen {
             if (Ui.in(mx, my, x + 112, by, 80, 18)) c.skinSlim = !c.skinSlim;
         } else {
             if (Ui.in(mx, my, x + 8, by, 110, 18)) clear();
+            if (tab == 1 && Ui.in(mx, my, x + 122, by, 100, 18)) c.wingFlap = !c.wingFlap;
             if (tab == 0 && Ui.in(mx, my, x + 122, by, 100, 18)) c.capeShine = !c.capeShine;
         }
         if (list.size() > per && Ui.in(mx, my, x + listW() - 50, by, 46, 18)) page = (page + 1) % ((list.size() + per - 1) / per);
