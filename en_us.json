@@ -1,1 +1,13 @@
-{"key.category.pendzi.main": "Pendzi Client", "key.pendzi.menu": "Edytor HUD", "key.pendzi.zoom": "Zoom", "key.pendzi.waypoint": "Dodaj waypoint", "key.pendzi.profile": "Następny profil", "key.pendzi.freelook": "Freelook", "key.pendzi.copy": "Kopiuj ostatnią wiadomość", "key.pendzi.sprint": "Auto sprint"}
+{
+  "key.category.pendzi.main": "Pendzi Client",
+  "key.pendzi.menu": "Edytor HUD",
+  "key.pendzi.zoom": "Zoom",
+  "key.pendzi.waypoint": "Dodaj waypoint",
+  "key.pendzi.profile": "Następny profil",
+  "key.pendzi.freelook": "Freelook",
+  "key.pendzi.copy": "Kopiuj ostatnią wiadomość",
+  "key.pendzi.sprint2": "Auto sprint",
+  "key.pendzi.cosmetics": "Szafa",
+  "key.pendzi.shotcopy": "Kopiuj zrzut ekranu",
+  "key.pendzi.shotopen": "Pokaż zrzut w folderze"
+}
