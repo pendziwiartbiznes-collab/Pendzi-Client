@@ -75,7 +75,8 @@ public class MenuScreen extends Screen {
         buttons.clear();
         int cx = width / 2;
         Runnable mods = () -> minecraft.setScreen(new EditorScreen(this));
-        Runnable skin = () -> minecraft.setScreen(new SkinScreen(this));
+        Runnable skin = () -> minecraft.setScreen(new WardrobeScreen(this, 5));
+        Runnable capes = () -> minecraft.setScreen(new WardrobeScreen(this, 0));
         Runnable options = () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
         if (!pause) {
             int y = Math.max(80, height / 2 - 40);
@@ -83,16 +84,17 @@ public class MenuScreen extends Screen {
                     () -> minecraft.setScreen(new SelectWorldScreen(this)));
             add("Multiplayer", Items.ENDER_EYE, cx + 4, y, 150, 72,
                     () -> minecraft.setScreen(new JoinMultiplayerScreen(this)));
-            String[] names = {"Mody", "Skin", "Opcje", "Zwykłe", "Wyjdź"};
-            Item[] icons = {Items.AMETHYST_SHARD, Items.ARMOR_STAND, Items.COMPARATOR, Items.BOOK, Items.OAK_DOOR};
-            Runnable[] actions = {mods, skin, options, this::openVanilla, () -> minecraft.stop()};
-            for (int i = 0; i < 5; i++)
-                add(names[i], icons[i], cx - 154 + i * 62, y + 82, 60, 38, actions[i]);
+            String[] names = {"Mody", "Skin", "Szafa", "Opcje", "Zwykłe", "Wyjdź"};
+            Item[] icons = {Items.AMETHYST_SHARD, Items.ARMOR_STAND, Items.ELYTRA, Items.COMPARATOR, Items.BOOK, Items.OAK_DOOR};
+            Runnable[] actions = {mods, skin, capes, options, this::openVanilla, () -> minecraft.stop()};
+            for (int i = 0; i < 6; i++)
+                add(names[i], icons[i], cx - 154 + i * 52, y + 82, 50, 38, actions[i]);
         } else {
             int y = Math.max(62, height / 2 - 74);
             add("Wróć do gry", Items.ENDER_PEARL, cx - 75, y, 150, 30, () -> minecraft.setScreen(null));
             add("Mody Pendzi", Items.AMETHYST_SHARD, cx - 75, y + 34, 150, 22, mods);
-            add("Skin", Items.ARMOR_STAND, cx - 75, y + 60, 150, 22, skin);
+            add("Skin", Items.ARMOR_STAND, cx - 75, y + 60, 62, 22, skin);
+            add("Kosmetyki", Items.ELYTRA, cx - 11, y + 60, 86, 22, capes);
             add("Opcje", Items.COMPARATOR, cx - 75, y + 86, 150, 22, options);
             add("Zwykłe menu", Items.BOOK, cx - 75, y + 112, 150, 22, this::openVanilla);
             add(minecraft.isLocalServer() ? "Zapisz i wyjdź" : "Rozłącz", Items.OAK_DOOR, cx - 75, y + 138, 150, 22,
@@ -135,8 +137,8 @@ public class MenuScreen extends Screen {
     }
 
     private void panel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xD00E0E13);
-        g.fill(x, y, x + w, y + 1, 0xFF8B5CF6);
+        Ui.panel(g, x, y, w, h, 0xE614111D);
+        g.fill(x + 8, y, x + w - 8, y + 1, Ui.VIOLET);
     }
 
     @Override
@@ -173,15 +175,25 @@ public class MenuScreen extends Screen {
         if (!pause)
             g.drawCenteredString(font, "Right Shift w grze otwiera mody", width / 2, height - 12, 0xFF6B6B75);
 
-        g.drawString(font, "Pendzi Client 4.4", 8, height - 12, 0xFFB794F6, false);
+        g.drawString(font, "Pendzi Client 5.0", 8, height - 12, 0xFFB794F6, false);
+
+        // Twoja postać ze skinem i kosmetykami obok kafli
+        if (!pause && width >= 420) {
+            Identifier skin = PendziClient.config.skin.isEmpty() ? null : Cosmetics.skinTexture(PendziClient.config.skin);
+            if (skin == null) skin = Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png");
+            float size = Math.min(3f, (width - 320) / 56f);
+            boolean turned = System.currentTimeMillis() / 4000 % 2 == 1;
+            Cosmetics3D.preview(g, skin, PendziClient.config.skinSlim && !PendziClient.config.skin.isEmpty(),
+                    width - (width - 320) / 4 - 2, height / 2 - 30, size, turned);
+        }
 
         for (Btn b : buttons) {
             boolean over = mouseX >= b.x && mouseX < b.x + b.w && mouseY >= b.y && mouseY < b.y + b.h;
             b.hover += ((over ? 1 : 0) - b.hover) * 0.2f;
             int y = b.y - Math.round(b.hover * 2);
             boolean active = b.on != null && b.on.getAsBoolean();
-            g.fill(b.x, y, b.x + b.w, y + b.h, over ? 0xF0272134 : 0xE0141419);
-            g.fill(b.x, y + b.h - 2, b.x + (active ? b.w : Math.round(b.w * b.hover)), y + b.h, 0xFF8B5CF6);
+            Ui.panel(g, b.x, y, b.w, b.h, over ? 0xF02A2340 : 0xE617131F);
+            g.fill(b.x + 3, y + b.h - 2, b.x + 3 + (active ? b.w - 6 : Math.round((b.w - 6) * b.hover)), y + b.h, 0xFF8B5CF6);
             if (b.on != null) {
                 g.drawString(font, b.label, b.x + 6, y + 5, 0xFFFFFFFF, false);
                 g.fill(b.x + b.w - 14, y + 5, b.x + b.w - 6, y + 13, active ? 0xFF8B5CF6 : 0xFF45454F);

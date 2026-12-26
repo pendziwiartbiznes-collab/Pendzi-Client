@@ -15,6 +15,10 @@ import java.util.Map;
 /** Peleryny widoczne tylko u Ciebie. */
 public class Cosmetics {
     private static final Map<String, String> CAPES = Map.of(
+            "gwiazdy", CapeData.GWIAZDY,
+            "zachod", CapeData.ZACHOD,
+            "torii", CapeData.TORII,
+            "sakura", CapeData.SAKURA,
             "pendzi", "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAABHklEQVR4nO3WIW/CQBgG4PfotxoGMzMzaFD8C/wQGDK1MAiCmQkEIMDMzoIEDAbPH4HfQKqWLMGQzpWUtuRuG+sR3ke16XuXE9/X+1QxX/FxBpvPlTrHvn9NHNykfYZUiSg37TOkSoQVcKiAyXga+th4eUpcaJK1mThHLfDWrgfPk/EcreZz4mKTrK1iW2C3zwXPt84u9P6brI1CLVDwPCyGH8F7tdWBZIC4H6VJ1maRW6A2eD18zADwHyAJN7pJ1laxc4DjF7Q3MMnaKHYOMCnjSyv5Y+rxfhQahb+wRhYlrcWnskuvfxHNEKmAO5S1F5tkbRWZA64NR2FRLt71Wh7dNbSzs+3PD/WfRJSL3kYzrKCdJSIiIiIiIiJrfQMkZz3YuEEw4QAAAABJRU5ErkJggg==",
             "noc", "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAABnUlEQVR4nO2WzUoCURTH/+deFxLjR1lQbgsEoWgVEQV9ke2C6AFaJ1Qv0AfYC1jZI7QKCaKFgQVai1ZFrYTatMgIDbVR3NlqZJSZmBHNLtwf/JnL4ZzDnZlzzr3kdPbX0AGq1Rx1Im+7cRB4t/fQVRgRh16Vgzs0236zm0kUGIGjHEmBwEHgUHbm6mu9NHs5kqr76+OaJQqMEYd7dxGMONTIDRhxQ6mVN2i+AKCPM5IokLtn2HAIXp28YGljpOXEpcqrIEPQ4G8V1Ay8SsBWLydiGYTCgXbu7U9gBI6Cmmno314laNrbiVjG0L4cDjb4iAL1KaM1AMh/P8HnGrOdwCzuS30WogXIp4x35CKUVx+F+AAN94DL4wdbZ32zcvtnwt0DaMA10fYKuDi6x+Q6iVEB2rn9uXdqeqbb1crmVLffyzI06J62VAHZYhpDnhnLiT9Kt2JUgNaz54dp097OFtPwe2ctzQEtjyiQ3zPfthkQjyaxurUAAHgvXotRAYwcaEXxaLLhyciBte1QfS2RSCQSiUQikUgkEonk3/IDxHVmFKK8A7oAAAAASUVORK5CYII=",
             "arcane", "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAACPklEQVR42u2YT0gUURzHP6uyM+4uLkwQgsUG4UE61rEIT5qX7JSGi4fCgtAOUhQkSxAIiSBJULIeYsUIErfLup1syWPRqdOy2Gy6iODCxmq7HpxOM7zZP2l02Wfvc/q93/vO4fd9v/dm3ngAEhHTSpsF+i/eZTpmIDIezhNfe0FnKMi500MAtHf48Z4569Ltf8+wtbkLQOjWJw+S0JKImNZRxd9+LAAQXytw5/oDbj622CuXAfBpGvNP/bx8+4xEJGj1PQlJYYKnvNJrAWxt7jIdM2jztroEP/d/MR7O097hd+UH75fwaZrLgL1ymTdTOgDalaQcBoxdvup0QGXxogkiGzsFV9GV8akTQZ6n3kthQIsdTN6IO8lHi/11c8eNpjZvq7Py4dluAPLFEvliyZWzdfW6ROQomoYxwA5SuSyx0dUqQWx0lVQuy3HF2QLJj2MsFku8Gkm6BLfnejECet1VFfe+1AaI+13ENmTy3WBV4UZAl96MJnEQnu0mlctiBHSMgE4ql3XOgMOKBzACOj5Nk9cAn6YRXRp2xtGlYekK+qdD0DZBNEScE1faflvU6gKpzgD7IydtFhjpe82FzpM8nL8GwNy9FT6nt/lqbld9DFUWvbFTcIr/k7ZhOyCzPsHM8gDNXQfOZHPXATPLA2TWJ2o+LPPpX2VAvliqud99mlaz1cWcHdfSNfxdYOh8j1W5qrYRYlyvA+ppF758kOMyZEYvOQYcds//G2T6J6BQKBQKhUKhUCgUCsV/xm+iaNpe6Qzw1QAAAABJRU5ErkJggg==",
@@ -29,9 +33,10 @@ public class Cosmetics {
             var texture = new DynamicTexture(() -> "pendzi_cape_" + name, image);
             Minecraft.getInstance().getTextureManager().register(asset.texturePath(), texture);
             textures.put(name, texture);
-            int[] copy = new int[64 * 32];
-            for (int y = 0; y < 32; y++)
-                for (int x = 0; x < 64; x++) copy[y * 64 + x] = image.getPixel(x, y);
+            int width = image.getWidth(), height = image.getHeight();
+            int[] copy = new int[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++) copy[y * width + x] = image.getPixel(x, y);
             originals.put(name, copy);
             return asset;
         } catch (Exception e) {
@@ -46,37 +51,59 @@ public class Cosmetics {
 
     /** Skrzydła elytry z tego samego wzoru, inaczej elytra z peleryną byłaby niewidoczna. */
     private static void paintElytra(NativeImage image) {
-        for (int y = 0; y < 22; y++)
-            for (int x = 22; x < 46; x++) {
-                int u = 1 + Math.floorMod(x - 24, 10);
-                int v = 1 + Math.clamp((y - 2) * 16 / 20, 0, 15);
+        int k = image.getWidth() / 64;
+        for (int y = 0; y < 22 * k; y++)
+            for (int x = 22 * k; x < 46 * k; x++) {
+                int u = k + Math.floorMod(x - 24 * k, 10 * k);
+                int v = k + Math.clamp((y - 2 * k) * 16 / 20, 0, 16 * k - 1);
                 image.setPixel(x, y, image.getPixel(u, v));
             }
     }
 
-    /** Jasny pas przesuwający się po pelerynie. */
+    private static int lighten(int color, float t) {
+        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
+        return color & 0xFF000000 | (int) (r + (255 - r) * t) << 16
+                | (int) (g + (255 - g) * t) << 8 | (int) (b + (255 - b) * t);
+    }
+
+    /** Animacja: przesuwający się blask i opadające iskry. */
     static void tick() {
         Config c = PendziClient.config;
         DynamicTexture texture = textures.get(c.cape);
         if (texture == null) return;
-        int frame = c.capeShine ? (int) (System.currentTimeMillis() / 60 % 90) : -1;
-        if (frame == lastFrame && frame == -1) return;
+        long time = System.currentTimeMillis();
+        int frame = c.capeShine ? (int) (time / 60 % 90) : -1;
+        if (frame == -1 && lastFrame == -1) return;
         lastFrame = frame;
         int[] base = originals.get(c.cape);
         NativeImage image = texture.getPixels();
-        for (int y = 0; y < 32; y++)
-            for (int x = 0; x < 64; x++) {
-                int color = base[y * 64 + x];
-                int distance = Math.abs(x + y - frame);
-                if (frame >= 0 && distance < 4 && color >>> 24 > 0) {
-                    float t = (4 - distance) / 8f;
-                    int r = color >> 16 & 255, gr = color >> 8 & 255, b = color & 255;
-                    color = color & 0xFF000000 | (int) (r + (255 - r) * t) << 16
-                            | (int) (gr + (255 - gr) * t) << 8 | (int) (b + (255 - b) * t);
-                }
+        int width = image.getWidth(), height = image.getHeight(), k = width / 64;
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) {
+                int color = base[y * width + x];
+                float distance = Math.abs((x + y) / (float) k - frame);
+                if (frame >= 0 && distance < 4 && color >>> 24 > 0) color = lighten(color, (4 - distance) / 9f);
                 image.setPixel(x, y, color);
             }
+        if (frame >= 0)
+            for (int i = 0; i < 16; i++) {
+                int column = (i * 37 + 5) % (10 * k - 1);
+                int row = (int) ((time / (70 + i % 5 * 25) + i * 29) % (16 * k - 1));
+                for (int start : new int[]{k, 12 * k}) {
+                    int x = start + column, y = k + row;
+                    int size = k > 1 ? 2 : 1;
+                    for (int dx = 0; dx < size; dx++)
+                        for (int dy = 0; dy < size; dy++)
+                            image.setPixel(x + dx, y + dy, lighten(base[(y + dy) * width + x + dx], 0.75f));
+                }
+            }
         texture.upload();
+    }
+
+    static Identifier capeTexture(String name) {
+        if (!CAPES.containsKey(name)) return null;
+        var asset = loaded.computeIfAbsent(name, Cosmetics::load);
+        return asset == null ? null : asset.texturePath();
     }
 
     private static final Map<String, ClientAsset.ResourceTexture> skins = new HashMap<>();

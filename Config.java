@@ -63,6 +63,10 @@ public class Config {
     public boolean skinSlim = false, halo = false, wings = false, aura = false;
     public int particleColor = 0;
     public int version = 0;
+    public boolean shotPreview = true;
+    public java.util.Map<String, String> worn = new java.util.HashMap<>();
+    public String pet = "";
+    public boolean popups = true;
     public boolean sprintForward = true, sneakGround = false, noThunder = true, hat = true;
     public String paint = "0".repeat(225);
     public boolean sprint = false;
@@ -86,6 +90,33 @@ public class Config {
             return c;
         } catch (Exception e) {
             return new Config();
+        }
+    }
+
+    String export() {
+        return new GsonBuilder().create().toJson(this);
+    }
+
+    /** Ustawienia od kolegi. Skin, peleryna, waypointy i ulubione zostają Twoje. */
+    static Config parse(String text, Config mine) {
+        try {
+            if (text == null || !text.contains("\"armor\"")) return null;
+            Config c = new GsonBuilder().create().fromJson(text, Config.class);
+            Config old = PendziClient.config;
+            PendziClient.config = c;
+            boolean complete = Hud.parts().stream().allMatch(p -> p.el() != null);
+            PendziClient.config = old;
+            if (!complete || c.paint == null || c.paint.length() != 225) return null;
+            c.skin = mine.skin;
+            c.cape = mine.cape;
+            c.worn = mine.worn;
+            c.pet = mine.pet;
+            c.points = mine.points;
+            c.favorites = mine.favorites;
+            c.profiles = mine.profiles;
+            return c;
+        } catch (Exception e) {
+            return null;
         }
     }
 

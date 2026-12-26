@@ -57,8 +57,17 @@ public class PendziClient implements ClientModInitializer {
 
         copy = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.copy",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
-        sprintKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.sprint",
+        KeyMapping cosmetics = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.cosmetics",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (cosmetics.consumeClick()) mc.setScreen(new WardrobeScreen(null, 0));
+            Render3D.tick(mc);
+            Extras.popups(mc);
+        });
+        Render3D.register();
+        sprintKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.pendzi.sprint2",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, category));
+        Shots.register(category);
         Extras.registerChat();
 
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (g, delta) -> {
@@ -80,6 +89,7 @@ public class PendziClient implements ClientModInitializer {
             if (mc.player == null || mc.options.hideGui || mc.screen instanceof EditorScreen) return;
             Extras.lowHealth(g);
             status(g);
+            Shots.draw(g);
             for (Hud.Part p : Hud.parts())
                 if (p.el().on) Hud.draw(g, p);
         });
@@ -95,7 +105,7 @@ public class PendziClient implements ClientModInitializer {
             }
             Extras.tnt(mc);
             Cosmetics.tick();
-            Cosmetics.particles(mc);
+            Shots.tick(mc);
             while (copy.consumeClick()) Extras.copyLast(mc);
             updateLook(mc);
             while (waypoint.consumeClick()) addWaypoint(mc);

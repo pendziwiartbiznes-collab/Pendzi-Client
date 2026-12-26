@@ -25,9 +25,9 @@ public class EditorScreen extends Screen {
     private record Setting(String label, String value, Runnable next) {}
 
     private static final Identifier LOGO = Identifier.fromNamespaceAndPath("pendzi", "textures/logo.png");
-    private static final String[] TABS = {"Wszystko", "HUD", "PvP", "Widok", "Kosmetyki"};
-    private static final int BG = 0xFA08080A, CARD = 0xFF131316, BUTTON = 0xFF1C1C21, HOVER = 0xFF27272E,
-            ON = 0xFF8B5CF6, WHITE = 0xFFFFFFFF, GREY = 0xFF85858F;
+    private static final String[] TABS = {"Wszystko", "HUD", "PvP", "Widok"};
+    private static final int BG = 0xFA0B0912, CARD = 0xFF17131F, BUTTON = 0xFF221D30, HOVER = 0xFF2A2340,
+            ON = 0xFF8B5CF6, WHITE = 0xFFFFFFFF, GREY = 0xFF938CA8;
 
     private final Map<String, int[]> sizes = new HashMap<>();
     private final List<Mod> mods = new ArrayList<>();
@@ -119,13 +119,8 @@ public class EditorScreen extends Screen {
         mods.add(new Mod("Licznik TNT", "PvP", Items.TNT, () -> c.tntTimer, () -> c.tntTimer = !c.tntTimer, null));
         mods.add(new Mod("Kopiowanie czatu", "HUD", Items.WRITABLE_BOOK, () -> c.chatCopy, () -> c.chatCopy = !c.chatCopy, null));
         mods.add(new Mod("Filtr powtórek", "HUD", Items.HOPPER, () -> c.chatFilter, () -> c.chatFilter = !c.chatFilter, null));
-        cape("Peleryna Pendzi", "pendzi", Items.AMETHYST_SHARD);
-        cape("Peleryna Noc", "noc", Items.NETHER_STAR);
-        mods.add(new Mod("Aureola", "Kosmetyki", Items.GLOWSTONE_DUST, () -> c.halo, () -> c.halo = !c.halo, null));
-        mods.add(new Mod("Skrzydła", "Kosmetyki", Items.ELYTRA, () -> c.wings, () -> c.wings = !c.wings, null));
-        mods.add(new Mod("Aura", "Kosmetyki", Items.DRAGON_BREATH, () -> c.aura, () -> c.aura = !c.aura, null));
-        cape("Peleryna Arcane", "arcane", Items.ENCHANTED_BOOK);
-        cape("Peleryna Angel", "angel", Items.FEATHER);
+        mods.add(new Mod("Zrzuty ekranu", "HUD", Items.ITEM_FRAME, () -> c.shotPreview, () -> c.shotPreview = !c.shotPreview, null));
+        mods.add(new Mod("Komunikaty", "PvP", Items.PAPER, () -> c.popups, () -> c.popups = !c.popups, null));
         mods.add(new Mod("Nasze menu", "Widok", Items.ITEM_FRAME, () -> c.customMenu, () -> c.customMenu = !c.customMenu, null));
         mods.add(new Mod("Święta", "Widok", Items.SNOWBALL, () -> c.christmas, () -> c.christmas = !c.christmas, null));
         mods.add(new Mod("Auto sprint", "PvP", Items.LEATHER_BOOTS, () -> c.sprint, () -> {
@@ -213,6 +208,8 @@ public class EditorScreen extends Screen {
             Map.entry("Aureola", "Pierścień z cząsteczek nad głową. Widać pod F5."),
             Map.entry("Skrzydła", "Machające skrzydła z cząsteczek. Widać pod F5."),
             Map.entry("Aura", "Cząsteczka krążąca wokół postaci. Widać pod F5."),
+            Map.entry("Zrzuty ekranu", "Po F2 miniatura w rogu. N kopiuje, M pokazuje w folderze."),
+            Map.entry("Komunikaty", "Napis, gdy pójdzie totem albo kończą się strzały."),
             Map.entry("FPS", "Liczba klatek na sekundę."),
             Map.entry("Ping", "Opóźnienie do serwera w milisekundach."),
             Map.entry("CPS", "Kliknięcia lewym przyciskiem na sekundę."),
@@ -252,6 +249,15 @@ public class EditorScreen extends Screen {
             list.add(new Setting("Krycie tła HUD", c.hudOpacity + "%", () -> c.hudOpacity = c.hudOpacity >= 100 ? 20 : c.hudOpacity + 20));
             list.add(new Setting("Dźwięki menu", yes(c.menuSounds), () -> c.menuSounds = !c.menuSounds));
             list.add(new Setting("Przyciemnienie", yes(c.menuDim), () -> c.menuDim = !c.menuDim));
+            list.add(new Setting("Eksport", "do schowka", () -> minecraft.keyboardHandler.setClipboard(c.export())));
+            list.add(new Setting("Import", "ze schowka", () -> {
+                Config loaded = Config.parse(minecraft.keyboardHandler.getClipboard(), c);
+                if (loaded != null) {
+                    PendziClient.config = loaded;
+                    loaded.save();
+                    rebuildWidgets();
+                }
+            }));
             list.add(new Setting("Tło HUD", yes(c.background), () -> c.background = !c.background));
             list.add(new Setting("Przyciąganie", yes(c.snap), () -> c.snap = !c.snap));
             list.add(new Setting("Układ HUD", "resetuj", this::resetLayout));
@@ -393,9 +399,8 @@ public class EditorScreen extends Screen {
     }
 
     private static void box(GuiGraphics g, int x, int y, int w, int h, int color) {
-        g.fill(x + 1, y, x + w - 1, y + h, color);
-        g.fill(x, y + 1, x + 1, y + h - 1, color);
-        g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+        if (h < 8 || w < 8) g.fill(x, y, x + w, y + h, color);
+        else Ui.rounded(g, x, y, w, h, color);
     }
 
     private void button(GuiGraphics g, String label, int x, int y, int w, boolean active, boolean hover) {
@@ -463,7 +468,8 @@ public class EditorScreen extends Screen {
         int x = left(), y = top();
         box(g, x - 1, y - 1, w() + 2, h() + 2, 0xFF26262E);
         box(g, x, y, w(), h(), BG);
-        g.fill(x, y + 1, x + SIDE, y + h() - 1, 0xFF0E0E12);
+        g.fill(x + 1, y + 3, x + SIDE, y + h() - 3, 0xFF100D19);
+        g.fillGradient(x + SIDE + 1, y + 1, x + w() - 1, y + 40, 0x408B5CF6, 0x008B5CF6);
         g.fill(x + SIDE, y, x + SIDE + 1, y + h(), 0xFF22222A);
 
         g.pose().pushMatrix();
@@ -476,6 +482,7 @@ public class EditorScreen extends Screen {
 
         for (int i = 0; i < TABS.length; i++)
             nav(g, TABS[i], navY(i), i == tab && !"global".equals(open), mouseX, mouseY);
+        nav(g, "Kosmetyki (H)", navY(TABS.length), false, mouseX, mouseY);
         nav(g, "Ustawienia", footY(0), "global".equals(open), mouseX, mouseY);
         if (minecraft.player != null) nav(g, "Edytuj HUD", footY(1), false, mouseX, mouseY);
         nav(g, "Wróć", footY(2), false, mouseX, mouseY);
@@ -674,6 +681,11 @@ public class EditorScreen extends Screen {
                 click();
                 return true;
             }
+        if (in(mx, my, x + 6, navY(TABS.length), SIDE - 12, 18)) {
+            click();
+            minecraft.setScreen(new WardrobeScreen(this, 0));
+            return true;
+        }
         if (in(mx, my, x + 6, footY(0), SIDE - 12, 18)) {
             open = "global";
             click();

@@ -45,6 +45,31 @@ public class Extras {
         mc.player.displayClientMessage(Component.literal("Skopiowano ostatnią wiadomość"), true);
     }
 
+    private static int totems = -1, arrows = -1;
+
+    static void popups(Minecraft mc) {
+        if (mc.player == null) {
+            totems = arrows = -1;
+            return;
+        }
+        var inv = mc.player.getInventory();
+        int t = 0, a = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) t += s.getCount();
+            if (s.getItem() instanceof net.minecraft.world.item.ArrowItem) a += s.getCount();
+        }
+        if (PendziClient.config.popups && mc.screen == null) {
+            // efekt po użyciu totemu odróżnia zużycie od wyrzucenia
+            if (totems > 0 && t < totems && mc.player.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION))
+                mc.player.displayClientMessage(Component.literal("Poszedł totem! Zostało: " + t), true);
+            else if (arrows > 8 && a <= 8 && a > 0)
+                mc.player.displayClientMessage(Component.literal("Kończą się strzały: " + a), true);
+        }
+        totems = t;
+        arrows = a;
+    }
+
     static void lowHealth(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         Config c = PendziClient.config;
