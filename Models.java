@@ -35,7 +35,7 @@ class Models {
 
     static int part(Cube c, String slot) {
         return switch (slot) {
-            case "head" -> HEAD;
+            case "head", "face" -> HEAD;
             case "boots" -> c.x + c.w / 2 < 0 ? LEG_R : LEG_L;
             case "gloves" -> c.x + c.w / 2 < 0 ? ARM_R : ARM_L;
             default -> BODY;
@@ -51,7 +51,7 @@ class Models {
     }
 
     /** Skrzydło z mapy z WingData, odbite na obie strony. Sąsiednie piksele łączymy w jeden klocek. */
-    private static List<Cube> wings(String[] rows) {
+    static List<Cube> wings(String[] rows) {
         List<Cube> list = new ArrayList<>();
         for (int r = 0; r < rows.length; r++) {
             int i = 0;
@@ -68,6 +68,16 @@ class Models {
                     case 'D' -> DARK;
                     case 'N' -> NIGHT;
                     case 'P' -> 0xFFEC7ACC;
+                    case 'K' -> 0xFF17121F;
+                    case 'R' -> 0xFFD7263D;
+                    case 'F' -> 0xFFF5812A;
+                    case 'Y' -> 0xFFFFD94A;
+                    case 'G' -> 0xFFFFB526;
+                    case 'g' -> 0xFFC98A12;
+                    case 'E' -> 0xFF4CAF50;
+                    case 'e' -> 0xFF8BD66A;
+                    case 'C' -> 0xFF8EEBFA;
+                    case 'B' -> 0xFF3D7BE0;
                     default -> 0;
                 };
                 if (color != 0) {
@@ -165,6 +175,7 @@ class Models {
                 c(-3, 4, -3, 6, 6, 6, WHITE), c(-2, 10, -2, 4, 1, 4, LILAC), c(-3, 2, -3, 2, 2, 6, LILAC),
                 c(1, 2, -3, 2, 2, 6, LILAC), c(-2, 7, 2.9f, 1, 2, 0.3f, BLACK), c(1, 7, 2.9f, 1, 2, 0.3f, BLACK),
                 c(-0.5f, 5.5f, 2.9f, 1, 1, 0.3f, PINK))));
+        MoreModels.add();
     }
 
     private static List<Cube> dog(int body, int accent, boolean cat) {

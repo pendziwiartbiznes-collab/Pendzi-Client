@@ -199,7 +199,7 @@ class Render3D {
     }
 
     private static boolean flies(String id) {
-        return id.equals("smok") || id.equals("duszek");
+        return java.util.Set.of("smok", "duszek", "sowa", "pszczolka", "nietoperek", "feniksik", "ufo").contains(id);
     }
 
     private static void spawn(Player p) {

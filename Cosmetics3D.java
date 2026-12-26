@@ -162,9 +162,9 @@ class Cosmetics3D {
         }
         float scale = Math.min(size / (maxX - minX), size / (maxY - minY));
         List<Models.Cube> sorted = new ArrayList<>(item.cubes());
-        float direction = pet || item.slot().equals("head") ? 1 : item.slot().equals("back") || item.slot().equals("wings") ? 1 : -1;
+        float direction = pet || item.slot().equals("head") || item.slot().equals("face") ? 1 : item.slot().equals("back") || item.slot().equals("wings") ? 1 : -1;
         sorted.sort(Comparator.comparingDouble(q -> direction * (q.z() + q.d() / 2)));
-        if (item.slot().equals("head")) java.util.Collections.reverse(sorted);
+        if (item.slot().equals("head") || item.slot().equals("face")) java.util.Collections.reverse(sorted);
         g.pose().pushMatrix();
         g.pose().translate(cx, cy);
         g.pose().scale(scale / 4, scale / 4);

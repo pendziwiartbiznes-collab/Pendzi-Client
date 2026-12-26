@@ -63,8 +63,8 @@ class WardrobeScreen extends Screen {
             }
         } else
             for (Models.Item item : Models.ITEMS.values()) {
-                boolean fits = tab == 1 ? item.slot().equals("wings") : tab == 2 ? item.slot().equals("head")
-                        : !item.slot().equals("wings") && !item.slot().equals("head");
+                boolean fits = tab == 1 ? item.slot().equals("wings") : tab == 2 ? item.slot().equals("head") || item.slot().equals("face")
+                        : !item.slot().equals("wings") && !item.slot().equals("head") && !item.slot().equals("face");
                 if (fits) list.add(new Entry(item.id(), item.name(), item.id().equals(c.worn.get(item.slot()))));
             }
         return list;
@@ -260,6 +260,13 @@ class WardrobeScreen extends Screen {
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (!turning) return super.mouseDragged(event, dragX, dragY);
         yaw = (yaw + (float) dragX * 2) % 360;
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        int per = cols() * rows(), pages = Math.max(1, (entries().size() + per - 1) / per);
+        page = Math.floorMod(page - (int) Math.signum(vertical), pages);
         return true;
     }
 
