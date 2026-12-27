@@ -18,7 +18,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
-/** Kosmetyk z modelu Blockbencha (dane w BbData). Obrotów klocków z Blockbencha nie czyta. */
+/** Kosmetyk z modelu Blockbencha (dane w BbData). */
 class Bb {
     /** p: lewy górny, lewy dolny, prawy dolny, prawy górny (w pikselach, układ modelu gracza). */
     record Quad(int part, int side, float[] p, float[] uv, float shade) {}
@@ -82,6 +82,20 @@ class Bb {
                         {x, Y, z, x, y, z, x, y, Z, x, Y, Z},
                         {x, Y, z, x, Y, Z, X, Y, Z, X, Y, z},
                         {x, y, Z, x, y, z, X, y, z, X, y, Z}};
+                // element ustawiony po skosie (rotation + origin z Blockbencha)
+                if (e.has("rotation")) {
+                    var turn = e.getAsJsonArray("rotation");
+                    var origin = e.getAsJsonArray("origin");
+                    for (float[] p : corners)
+                        for (int k = 0; k < 12; k += 3)
+                            for (int axis = 0; axis < 3; axis++) {
+                                int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                                double angle = Math.toRadians(turn.get(axis).getAsDouble());
+                                double du = p[k + u] - origin.get(u).getAsDouble(), dv = p[k + v] - origin.get(v).getAsDouble();
+                                p[k + u] = (float) (origin.get(u).getAsDouble() + du * Math.cos(angle) - dv * Math.sin(angle));
+                                p[k + v] = (float) (origin.get(v).getAsDouble() + du * Math.sin(angle) + dv * Math.cos(angle));
+                            }
+                }
                 JsonObject faces = e.getAsJsonObject("faces");
                 for (int i = 0; i < 6; i++) {
                     JsonObject f = faces.getAsJsonObject(FACES[i]);

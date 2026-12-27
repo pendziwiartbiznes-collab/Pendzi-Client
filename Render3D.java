@@ -28,12 +28,38 @@ class Render3D {
     private static float petYaw, walk;
     private static boolean moving;
 
+    private static void add(String id, String name, String slot) {
+        Models.ITEMS.put(id, new Models.Item(id, name, slot, java.util.List.of()));
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void register() {
-        // tylko najlepsze kosmetyki: skrzydła i kilka dodatków na głowę (peleryny są osobno)
-        var best = java.util.Set.of("korona", "rogi", "sluchawki", "uszy", "aureola");
-        Models.ITEMS.values().removeIf(item -> item.slot().equals("wings")
-                ? item.id().equals("nietoperz") : !best.contains(item.id()));
+        // tylko zatwierdzone kosmetyki (modele są w BbData)
+        Models.ITEMS.clear();
+        add("w46", "Białe", "wings");
+        add("w47", "Nietoperz", "wings");
+        add("w48", "Pszczółka", "wings");
+        add("w49", "Smocze", "wings");
+        add("w52", "Liściaste", "wings");
+        add("w54", "Ogniste", "wings");
+        add("e57", "Lawowe", "wings");
+        add("e60", "Mechaniczne", "wings");
+        add("e61", "Dusze", "wings");
+        add("e63", "Oczy pustki", "wings");
+        add("n94", "Cukierkowe", "wings");
+        add("n96", "Krucze", "wings");
+        add("v29", "Czapka z daszkiem", "head");
+        add("v30", "Słomkowy", "head");
+        add("v43", "Cylinder", "head");
+        add("h64", "Czarownica", "head");
+        add("p67", "Pirat", "head");
+        add("p73", "Czarodziej", "head");
+        add("p74", "Korona", "head");
+        add("r75", "Kowboj", "head");
+        add("p81", "Fedora", "head");
+        add("p82", "Beret", "head");
+        add("r85", "Sombrero", "head");
+        add("v36", "Okulary", "face");
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof AvatarRenderer) helper.register(new Layer((AvatarRenderer) entityRenderer));
         });
